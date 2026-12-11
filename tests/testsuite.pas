@@ -204,6 +204,37 @@ begin
   EqS(ListSummary(e), '[deleted]', 'ListSummary: deleted beats CW');
 end;
 
+procedure TestEvents;
+var
+  a: TEntryArray;
+  arr: TJSONArray;
+  nt: TNotification;
+  lines: TStringArray;
+begin
+  arr := TJSONArray(GetJSON('[{"postId":"a","event":{"title":"Party &amp; chat",'
+    + '"startAt":"2026-12-24T19:00:00.000Z","utcOffsetMinutes":60}},{"postId":"b"}]'));
+  try a := ParseEntryArray(arr); finally arr.Free; end;
+  EqB(a[0].HasEvent, True, 'Event: parsed');
+  EqS(a[0].EventTitle, 'Party & chat', 'Event: title decoded');
+  EqB(a[1].HasEvent, False, 'Event: absent after present');
+  EqS(a[1].EventTitle, '', 'Event: title not inherited');
+  EqS(EventTimeAtOffset('2026-12-24T19:00:00.000Z', 60),
+    'Thu 24 Dec 2026 20:00 (UTC+1)', 'Event: author offset');
+  EqS(EventTimeAtOffset('2026-12-24T02:00:00Z', -210),
+    'Wed 23 Dec 2026 22:30 (UTC-3:30)', 'Event: negative half-hour offset');
+  EqS(EventTimeAtOffset('2026-12-24T19:00:00Z', 0),
+    'Thu 24 Dec 2026 19:00 (UTC)', 'Event: zero offset');
+
+  lines := SplitLines(' /\' + #13#10 + '/  \');
+  EqI(Length(lines), 2, 'SplitLines: count');
+  EqS(lines[0], ' /\', 'SplitLines: leading space kept, CR dropped');
+
+  nt := Default(TNotification);
+  nt.NType := 'event_cancelled';
+  nt.MetaEventTitle := 'Party';
+  EqS(NotificationPhrase(nt), 'cancelled an event: Party', 'Event: notification phrase');
+end;
+
 procedure TestRelativeTime;
 begin
   // Deterministic: a date this far in the past always renders as its ISO date,
@@ -504,6 +535,7 @@ begin
   TestParsers;
   TestEntrySummary;
   TestRelativeTime;
+  TestEvents;
   TestParseCoord;
   TestParseLatLon;
   TestRateLimit;

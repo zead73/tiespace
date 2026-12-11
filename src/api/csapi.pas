@@ -126,6 +126,13 @@ function FetchWatchStatus(sess: TCsSession; const postId: string;
 function WatchThread(sess: TCsSession; const postId: string; out err: string): Boolean;
 function UnwatchThread(sess: TCsSession; const postId: string; out err: string): Boolean;
 
+{ Event attendance (API 0.9.5). `open` = can still be joined. SetAttend joins
+  (join=True) or leaves, and returns the resulting status. }
+function FetchAttend(sess: TCsSession; const postId: string;
+  out attending, open: Boolean; out count: Integer; out err: string): Boolean;
+function SetAttend(sess: TCsSession; const postId: string; join: Boolean;
+  out attending, open: Boolean; out count: Integer; out err: string): Boolean;
+
 { Load read-side preferences (currently just filterNSFW) into the session.
   Best-effort: leaves the session default on any error. }
 procedure RefreshPrefs(sess: TCsSession);
@@ -394,6 +401,55 @@ begin
     on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
     on E: Exception do err := E.Message;
   end;
+end;
+
+function AttendCall(sess: TCsSession; const postId: string; verb: Char;
+  out attending, open: Boolean; out count: Integer; out err: string): Boolean;
+var
+  env, d: TJSONObject;
+  path: string;
+begin
+  Result := False;
+  attending := False;
+  open := False;
+  count := 0;
+  err := '';
+  path := '/v1/posts/' + postId + '/attend';
+  try
+    case verb of
+      'P': env := sess.Client.PostJSONObj(path, nil);
+      'D': env := sess.Client.DeleteJSONObj(path);
+    else
+      env := sess.Client.GetJSONObj(path);
+    end;
+    try
+      d := CsData(env);
+      attending := d.Get('attending', False);
+      open := d.Get('open', False);
+      count := d.Get('attendeesCount', 0);
+      Result := True;
+    finally
+      env.Free;
+    end;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
+end;
+
+function FetchAttend(sess: TCsSession; const postId: string;
+  out attending, open: Boolean; out count: Integer; out err: string): Boolean;
+begin
+  Result := AttendCall(sess, postId, 'G', attending, open, count, err);
+end;
+
+function SetAttend(sess: TCsSession; const postId: string; join: Boolean;
+  out attending, open: Boolean; out count: Integer; out err: string): Boolean;
+var
+  verb: Char;
+begin
+  if join then verb := 'P' else verb := 'D';
+  Result := AttendCall(sess, postId, verb, attending, open, count, err);
 end;
 
 function DeleteEntry(sess: TCsSession; const id: string; out err: string): Boolean;

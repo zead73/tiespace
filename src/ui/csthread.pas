@@ -66,6 +66,8 @@ var
   images: TImageRefs;
   top, visible, key, lastCols, selReply: Integer;
   watching, revealed, errOk: Boolean; // errOk: message is success/info, not an error
+  attendKnown, attending, attendOpen: Boolean; // event attendance, when HasEvent
+  attendCount: Integer;
 
   { The entry has a reason to be gated behind a reveal: either an NSFW entry with
     filtering on, or an author content warning (API 0.9.0, always gated). }
@@ -236,6 +238,98 @@ var
     cursor := nextCursor;
   end;
 
+  procedure BuildLines; forward;
+
+  { Wrapped, single-style lines for the entry (event details). }
+  procedure AddWrapped(const text: string; pair: Integer; bold: Boolean; textW: Integer);
+  var
+    w: TTextLines;
+    k: Integer;
+  begin
+    w := WrapText(text, textW);
+    for k := 0 to High(w) do
+      AddLine(w[k], pair, bold, -1);
+  end;
+
+  procedure AddEvent(textW: Integer);
+  var
+    going: string;
+  begin
+    AddWrapped('📅 ' + entry.EventTitle, cpAccent, True, textW);
+    AddWrapped('   Starts: ' + EventTimeAtOffset(entry.EventStartAt, entry.EventUtcOffset),
+      cpText, False, textW);
+    AddWrapped('   Your time: ' + EventTimeLocal(entry.EventStartAt), cpMeta, False, textW);
+    if entry.EventEndAt <> '' then
+    begin
+      AddWrapped('   Ends: ' + EventTimeAtOffset(entry.EventEndAt, entry.EventUtcOffset),
+        cpText, False, textW);
+      AddWrapped('   Your time: ' + EventTimeLocal(entry.EventEndAt), cpMeta, False, textW);
+    end;
+    if entry.EventLocation <> '' then
+      AddWrapped('   Where: ' + entry.EventLocation, cpText, False, textW);
+    if entry.EventLink <> '' then
+      AddWrapped('   Link: ' + entry.EventLink, cpMeta, False, textW);
+    if attendKnown then
+    begin
+      going := '   ' + IntToStr(attendCount) + ' attending';
+      if attending then
+        going := going + ' · you are going';
+      if not attendOpen then
+        going := going + ' · attendance closed';
+      AddWrapped(going, cpText, False, textW);
+    end;
+    AddLine('', cpText, False, -1);
+  end;
+
+  procedure LoadAttend;
+  var
+    aerr: string;
+  begin
+    attendKnown := entry.HasEvent and
+      FetchAttend(sess, entry.PostId, attending, attendOpen, attendCount, aerr);
+  end;
+
+  procedure DoAttendToggle;
+  var
+    aerr: string;
+    ok, nowGoing, nowOpen: Boolean;
+    n: Integer;
+  begin
+    if not entry.HasEvent then
+      Exit;
+    if Gated then
+    begin
+      Info('Reveal content first (x).');
+      Exit;
+    end;
+    if not attendKnown then
+      LoadAttend;
+    if not attendKnown then
+      Fail('Could not load attendance.')
+    else if (not attending) and (not attendOpen) then
+      Info('Attendance has closed.')
+    else if not Limiter.Check('attend', aerr) then
+      Fail(aerr)
+    else
+    begin
+      ok := SetAttend(sess, entry.PostId, not attending, nowGoing, nowOpen, n, aerr);
+      if ok then
+      begin
+        Limiter.Note('attend');
+        attending := nowGoing;
+        attendOpen := nowOpen;
+        attendCount := n;
+        BuildLines;
+        if attending then
+          Info('You are attending.')
+        else
+          Info('No longer attending.');
+      end
+      else
+        Fail('Attend failed: ' + aerr);
+    end;
+  end;
+
   procedure BuildLines;
   var
     i, textW, ac, naudio: Integer;
@@ -290,6 +384,8 @@ var
     end
     else
     begin
+      if entry.HasEvent then
+        AddEvent(textW);
       AddMarkdown(CleanImageMarkdown(entry.Content), '', -1, textW);
       // Non-image attachments (audio tracks) as text; numbered when there's more
       // than one, so o / 1..9 can pick which to play.
@@ -659,6 +755,11 @@ var
       else
         status := status + 'c reply';
       status := status + ' · b bookmark · p profile';
+      if entry.HasEvent then
+        if attending then
+          status := status + ' · a leave event'
+        else
+          status := status + ' · a attend';
       if watching then
         status := status + ' · w unwatch'
       else
@@ -703,6 +804,11 @@ begin
   errOk := False;
   selReply := -1;
   revealed := False;
+  attendKnown := False;
+  attending := False;
+  attendOpen := False;
+  attendCount := 0;
+  LoadAttend;
   LoadReplies(True);
   BuildLines;
   top := 0;
@@ -776,6 +882,8 @@ begin
           Fail('Bookmark failed: ' + derr);
       Ord('w'):
         DoWatchToggle;
+      Ord('a'):
+        DoAttendToggle;
       Ord('f'):
         DoFlag;
       Ord('o'):

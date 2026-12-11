@@ -69,6 +69,7 @@ begin
     'guild_leave': begin perMin := 3; perDay := 15; end;
     'guild_promote': begin perMin := 3; perDay := 15; end;
     'watch': begin perMin := 10; perDay := 100; end;
+    'attend': begin perMin := 10; perDay := 100; end; // join + leave, shared
     'settings': begin perMin := 2; perDay := 15; end;
     'profile': begin perMin := 2; perDay := 15; end; // PATCH /v1/users/me
     'flag': begin perMin := 5; perDay := 50; end; // shared budget; 20/hr is server-side

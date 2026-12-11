@@ -29,7 +29,7 @@ markers, and select mode (`Tab`) for acting on a message.*
 
 ## Status
 
-A working, human-driven client, current with the **Cyberspace API v0.9.0**
+A working, human-driven client, current with the **Cyberspace API v0.9.6**
 and confirmed against a live account.
 
 **Auth** — in-TUI login (`Q` logs out to it; OPTIONAL reads the password from `~/.cs-pw`,
@@ -54,6 +54,9 @@ remembers the email), session restore, token refresh, `0600` credential file.
   stream now gets a 403) while you keep browsing — the feed header shows what's playing, and
   `o` there stops it. On a post with no audio, `o` **opens** the selected item's
   first link in your browser (`xdg-open`)
+- events: a thread whose entry carries an event shows its title, start and end
+  (as the author wrote it and in your own time zone), place, link and attendee
+  count; `a` attends or leaves. Creating or editing events isn't supported here
 - compose: multi-line UTF-8 editor (new entries can add an optional title and up
   to 3 topics, and — for feed entries, not guild threads — an optional
   **content warning**, an NSFW flag, a **disable-replies** choice (fixed once

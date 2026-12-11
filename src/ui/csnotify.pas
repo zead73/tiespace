@@ -165,7 +165,10 @@ var
     author, phrase, right, mark: string;
   begin
     W := ScreenCols;
-    author := '@' + n.ActorUsername;
+    if n.ActorUsername <> '' then
+      author := '@' + n.ActorUsername
+    else
+      author := ''; // platform notices carry no sender
     phrase := NotificationPhrase(n);
     right := RelativeTime(n.CreatedAt);
     if n.Read then

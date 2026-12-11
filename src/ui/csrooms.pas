@@ -231,20 +231,10 @@ var
       leading spaces kept (they're the picture). Over-wide lines clip on the right. }
     procedure AddArt(const s: string; mi: Integer);
     var
-      p, q: Integer;
+      art: string;
     begin
-      p := 1;
-      while p <= Length(s) do
-      begin
-        q := p;
-        while (q <= Length(s)) and (s[q] <> #10) and (s[q] <> #13) do
-          Inc(q);
-        AddML('  ' + Copy(s, p, q - p), cpText, False, mi);
-        if (q < Length(s)) and (s[q] = #13) and (s[q + 1] = #10) then
-          p := q + 2
-        else
-          p := q + 1;
-      end;
+      for art in SplitLines(s) do
+        AddML('  ' + art, cpText, False, mi);
     end;
 
   begin
@@ -527,7 +517,7 @@ var
       '  /localtime HH:MM          post your local time (24h)',
       '  /gif <https url>          post an animated GIF (must be a GIF)',
       '  /song <yt> | artist | title    jukebox track (supporter only)',
-      '  /art <ascii art>          ASCII art — cIRC only, 80x25 max',
+      '  /art <ascii art>          ASCII art, 80x25 max',
       '  /mute /unmute <user>      manage mutes; /muted, /unmuteall',
       '',
       '  styles: /blink /l33t /comic /cursive /times /rainbow /flip',

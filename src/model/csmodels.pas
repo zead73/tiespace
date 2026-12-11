@@ -10,7 +10,7 @@ unit CsModels;
 interface
 
 uses
-  fpjson;
+  SysUtils, fpjson;
 
 type
   TAttachment = record
@@ -39,6 +39,13 @@ type
     IsNSFW: Boolean;
     ContentWarning: string; // author's short warning (API 0.9.0); '' when none
     RepliesDisabled: Boolean; // API 0.9.3: set at post time, fixed after
+    HasEvent: Boolean;        // API 0.9.5: the fields below are '' / 0 without one
+    EventTitle: string;
+    EventLocation: string;
+    EventLink: string;
+    EventStartAt: string;     // ISO 8601 UTC
+    EventEndAt: string;       // optional
+    EventUtcOffset: Integer;  // the author's offset in minutes, east positive
     IsPublic: Boolean;
     Deleted: Boolean;
   end;
@@ -68,6 +75,7 @@ type
     MetaPostSlug: string;
     MetaAuthorUsername: string;
     MetaReplyId: string;
+    MetaEventTitle: string;
   end;
   TNotificationArray = array of TNotification;
 
@@ -154,6 +162,13 @@ function ParseNotificationArray(a: TJSONArray): TNotificationArray;
 { A human-readable phrase for what the actor did, e.g. "replied to your entry". }
 function NotificationPhrase(const n: TNotification): string;
 
+{ An event time as its author wrote it, e.g. 'Thu 24 Dec 2026 20:00 (UTC+1)'. }
+function EventTimeAtOffset(const isoUtc: string; offsetMin: Integer): string;
+{ The same instant in this machine's time zone (DST-aware for that date). }
+function EventTimeLocal(const isoUtc: string): string;
+{ Split into lines (LF or CRLF), keeping spacing: for verbatim ASCII art. }
+function SplitLines(const s: string): TStringArray;
+
 function ParseRoom(o: TJSONObject): TRoom;
 function ParseRoomArray(a: TJSONArray): TRoomArray;
 function ParseChatMessage(o: TJSONObject): TChatMessage;
@@ -206,7 +221,7 @@ function ParseLatLon(const s: string; out lat, lon: Double): Boolean;
 implementation
 
 uses
-  SysUtils, DateUtils, base64;
+  DateUtils, base64, ctypes;
 
 { Encode a Unicode codepoint as UTF-8 bytes. }
 function CpToUtf8(cp: Cardinal): string;
@@ -300,6 +315,26 @@ begin
   Result.IsNSFW := o.Get('isNSFW', False);
   Result.ContentWarning := DecodeEntities(o.Get('contentWarning', ''));
   Result.RepliesDisabled := o.Get('repliesDisabled', False);
+  // Always assigned, for the same reused-temporary reason as above.
+  Result.HasEvent := False;
+  Result.EventTitle := '';
+  Result.EventLocation := '';
+  Result.EventLink := '';
+  Result.EventStartAt := '';
+  Result.EventEndAt := '';
+  Result.EventUtcOffset := 0;
+  td := o.Find('event');
+  if (td <> nil) and (td is TJSONObject) then
+  begin
+    ao := TJSONObject(td);
+    Result.HasEvent := True;
+    Result.EventTitle := DecodeEntities(ao.Get('title', ''));
+    Result.EventLocation := DecodeEntities(ao.Get('location', ''));
+    Result.EventLink := ao.Get('link', '');
+    Result.EventStartAt := ao.Get('startAt', '');
+    Result.EventEndAt := ao.Get('endAt', '');
+    Result.EventUtcOffset := ao.Get('utcOffsetMinutes', 0);
+  end;
   Result.IsPublic := o.Get('isPublic', False);
   Result.Deleted := o.Get('deleted', False);
   td := o.Find('topics');
@@ -392,6 +427,11 @@ begin
   Result.TargetType := o.Get('targetType', '');
   Result.CreatedAt := o.Get('createdAt', '');
   Result.Read := o.Get('read', False);
+  // Cleared first: an item without metadata must not inherit the previous one's.
+  Result.MetaPostSlug := '';
+  Result.MetaAuthorUsername := '';
+  Result.MetaReplyId := '';
+  Result.MetaEventTitle := '';
   m := o.Find('metadata');
   if (m <> nil) and (m is TJSONObject) then
   begin
@@ -399,6 +439,7 @@ begin
     Result.MetaPostSlug := mo.Get('postSlug', '');
     Result.MetaAuthorUsername := mo.Get('authorUsername', '');
     Result.MetaReplyId := mo.Get('replyId', '');
+    Result.MetaEventTitle := DecodeEntities(mo.Get('eventTitle', ''));
   end;
 end;
 
@@ -443,9 +484,15 @@ begin
     'hacker_granted': Result := 'granted you hacker';
     'hacker_removed': Result := 'removed your hacker';
     'system_ban': Result := 'system: account action';
+    'event_attending': Result := 'is attending your event';
+    'event_starting': Result := 'has an event starting';
+    'event_rescheduled': Result := 'rescheduled an event';
+    'event_cancelled': Result := 'cancelled an event';
   else
     Result := StringReplace(n.NType, '_', ' ', [rfReplaceAll]);
   end;
+  if n.MetaEventTitle <> '' then
+    Result := Result + ': ' + n.MetaEventTitle;
 end;
 
 function ParseRoom(o: TJSONObject): TRoom;
@@ -805,6 +852,65 @@ begin
   if not TryStrToInt(Copy(s, 18, 2), ss) then Exit;
   if not TryEncodeDateTime(yy, mm, dd, hh, nn, ss, 0, dt) then Exit;
   Result := True;
+end;
+
+type
+  TCTm = record
+    sec, min, hour, mday, mon, year, wday, yday, isdst: cint;
+    gmtoff: clong;
+    zone: PAnsiChar;
+  end;
+
+function c_localtime_r(timep: pclong; var res: TCTm): Pointer; cdecl;
+  external 'c' name 'localtime_r';
+
+function FormatEventTime(dt: TDateTime): string;
+begin
+  Result := FormatDateTime('ddd d mmm yyyy hh:nn', dt);
+end;
+
+function EventTimeAtOffset(const isoUtc: string; offsetMin: Integer): string;
+var
+  dt: TDateTime;
+  zone: string;
+begin
+  if not ParseIsoUtc(isoUtc, dt) then
+    Exit(isoUtc);
+  zone := 'UTC';
+  if offsetMin <> 0 then
+  begin
+    if offsetMin > 0 then zone := zone + '+' else zone := zone + '-';
+    zone := zone + IntToStr(Abs(offsetMin) div 60);
+    if Abs(offsetMin) mod 60 <> 0 then
+      zone := zone + Format(':%.2d', [Abs(offsetMin) mod 60]);
+  end;
+  Result := FormatEventTime(IncMinute(dt, offsetMin)) + ' (' + zone + ')';
+end;
+
+function EventTimeLocal(const isoUtc: string): string;
+var
+  dt: TDateTime;
+  t: clong;
+  tm: TCTm;
+begin
+  if not ParseIsoUtc(isoUtc, dt) then
+    Exit(isoUtc);
+  // localtime_r, not UniversalTimeToLocal: the latter applies today's offset,
+  // which is wrong for a date on the other side of a DST change.
+  t := DateTimeToUnix(dt);
+  if c_localtime_r(@t, tm) = nil then
+    Exit(isoUtc);
+  Result := FormatEventTime(IncSecond(dt, tm.gmtoff));
+end;
+
+function SplitLines(const s: string): TStringArray;
+var
+  i: Integer;
+begin
+  Result := s.Split([#10]);
+  for i := 0 to High(Result) do
+    if (Result[i] <> '') and (Result[i][Length(Result[i])] = #13) then
+      SetLength(Result[i], Length(Result[i]) - 1);
 end;
 
 function RelativeTime(const isoUtc: string): string;

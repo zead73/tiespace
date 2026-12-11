@@ -87,6 +87,10 @@ Auto-watched when you reply or are @mentioned; also manual watch/unwatch.
       `repliesDisabled`, shown in the review; fixed once published, so not editable). The
       thread view shows a `· replies off` marker and blocks `c` with a message instead of
       letting the server 403 a wasted reply. Parse unit-tested.
+- [x] **Events (API 0.9.5)** — event details in the thread view (author's offset and
+      local time), `a` to attend/leave, `event_*` notification wording. Not built:
+      creating/editing events from the composer, attendee list.
+- [x] **`/art` in C-Mail (API 0.9.5)** — rendered verbatim like cIRC (`SplitLines`).
 - [x] **cIRC 0.9.4 help** — `/tarot` and `/spin` added to the `/help` reference (they
       already work via the pass-through slash-command path, rendering as action messages).
 - [x] **Richer markdown rendering** — new `ui/csmarkdown.pas` renders decoded content

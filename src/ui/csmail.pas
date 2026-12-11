@@ -202,7 +202,7 @@ var
   procedure BuildLines;
   var
     i, j, textW, hdrPair: Integer;
-    header, content: string;
+    header, content, art: string;
     wrapped: TTextLines;
   begin
     SetLength(lines, 0);
@@ -229,7 +229,13 @@ var
         content := msgs[i].Content;
         if (content = msgs[i].ImageUrl) or (content = msgs[i].GifUrl) then
           content := '';
-        if content <> '' then
+        if (content <> '') and msgs[i].IsArt then
+        begin
+          // /art: verbatim, never word-wrapped (the spacing is the picture).
+          for art in SplitLines(content) do
+            RLAdd(lines, '  ' + art, cpText);
+        end
+        else if content <> '' then
         begin
           wrapped := WrapText(content, textW - 2);
           for j := 0 to High(wrapped) do
