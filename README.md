@@ -57,6 +57,9 @@ remembers the email), session restore, token refresh, `0600` credential file.
 - events: a thread whose entry carries an event shows its title, start and end
   (as the author wrote it and in your own time zone), place, link and attendee
   count; `a` attends or leaves. Creating or editing events isn't supported here
+- jukebox (`J`): entries with audio, newest first; `f` narrows to a genre, `o`
+  plays or stops the selected track, Enter opens its thread. NSFW and
+  content-warning entries stay masked until revealed in the thread
 - compose: multi-line UTF-8 editor (new entries can add an optional title and up
   to 3 topics, and — for feed entries, not guild threads — an optional
   **content warning**, an NSFW flag, a **disable-replies** choice (fixed once

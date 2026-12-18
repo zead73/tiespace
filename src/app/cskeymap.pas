@@ -15,7 +15,8 @@ interface
 type
   TKeyAction = (kaGuilds, kaTopics, kaBookmark, kaBookmarksList, kaNotes,
     kaWatches, kaSettings, kaNotifs, kaCirc, kaMail, kaProfile, kaSearch,
-    kaCompose, kaDelete, kaReload, kaStopAudio);
+    kaCompose, kaDelete, kaReload, kaStopAudio,
+    kaJukebox);
 
 function ActionCount: Integer;
 function ActionLabel(a: TKeyAction): string;
@@ -39,16 +40,16 @@ uses
 
 const
   DEFAULTS: array[TKeyAction] of Char =
-    ('g', 't', 'b', 'B', 'N', 'W', 'S', 'n', 'C', 'M', 'p', '/', 'c', 'd', 'r', 'o');
+    ('g', 't', 'b', 'B', 'N', 'W', 'S', 'n', 'C', 'M', 'p', '/', 'c', 'd', 'r', 'o', 'J');
   LABELS: array[TKeyAction] of string =
     ('Guilds', 'Topics', 'Bookmark entry', 'Bookmarks list', 'Notes',
      'Watched threads', 'Settings', 'Notifications', 'cIRC chat', 'C-Mail',
      'Author profile', 'Search', 'New entry', 'Delete own entry', 'Reload feed',
-     'Play / stop audio');
+     'Play / stop audio', 'Jukebox');
   IDS: array[TKeyAction] of string =
     ('guilds', 'topics', 'bookmark', 'bookmarks_list', 'notes', 'watches',
      'settings', 'notifs', 'circ', 'mail', 'profile', 'search', 'compose',
-     'delete', 'reload', 'stop_audio');
+     'delete', 'reload', 'stop_audio', 'jukebox');
   KEYS_FILE = 'keys';
 
 var

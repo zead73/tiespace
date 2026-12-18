@@ -14,6 +14,9 @@ uses
 
 procedure RunSearch(sess: TCsSession);
 
+{ Percent-encode a query-string value. }
+function UrlEncode(const s: string): string;
+
 implementation
 
 uses

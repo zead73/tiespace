@@ -475,7 +475,7 @@ begin
   setenv('XDG_CONFIG_HOME', PChar(d), 1);
   ResetAll; // clean slate
 
-  EqI(ActionCount, 16, 'keymap: 16 actions');
+  EqI(ActionCount, 17, 'keymap: 17 actions');
   EqB(DefaultKey(kaGuilds) = 'g', True, 'keymap: guilds default is g');
   EqB(CurrentKey(kaGuilds) = 'g', True, 'keymap: no override -> default');
   EqB(IsReserved('j'), True, 'keymap: j is reserved');

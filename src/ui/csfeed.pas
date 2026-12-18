@@ -20,7 +20,7 @@ implementation
 uses
   SysUtils, fpjson, ncurses, CsHttp, CsModels, CsUI, CsApi, CsThread, CsNotify,
   CsCompose, CsRooms, CsMail, CsProfile, Csearch, CsTopics, CsBookmarks, CsGuilds,
-  CsNotes, CsWatches, CsSettings, CsPlayer, CsRateLimit, CsKeyMap, CsVersion;
+  CsNotes, CsWatches, CsSettings, CsJukebox, CsPlayer, CsRateLimit, CsKeyMap, CsVersion;
 
 const
   PAGE = 25;
@@ -157,7 +157,7 @@ const
     '|   p        Author Profile        |   /              Search           |',
     '|   r        Reload screen         |   q / Q          Quit / Log out   |',
     '|   W        Watches               |   ?              This help        |',
-    '|   S        Settings              |                                   |',
+    '|   S        Settings              |   J              Jukebox          |',
     '+----------------------------------+-----------------------------------+',
     '| CONTEXT SHORTCUTS                                                    |',
     '|   In Guild     [Enter] Thread [c] New  [m] Members [J/L] Join/Leave  |',
@@ -467,6 +467,11 @@ begin
       Ord('/'):
         begin
           RunSearch(sess);
+          err := '';
+        end;
+      Ord('J'):
+        begin
+          RunJukebox(sess);
           err := '';
         end;
       Ord('t'):

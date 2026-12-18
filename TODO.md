@@ -91,7 +91,8 @@ Auto-watched when you reply or are @mentioned; also manual watch/unwatch.
       local time), `a` to attend/leave, `event_*` notification wording. Not built:
       creating/editing events from the composer, attendee list.
 - [x] **Delete own C-Mail (API 0.9.8)** — `Tab` select mode in a conversation, `d`
-      with confirmation. Not built: the 0.9.7 audio/genre feed filter.
+      with confirmation. Delete is unreleased.
+- [x] **Jukebox (API 0.9.7)** — `ui/csjukebox.pas`, feed key `J`, `?audio=1` / `?genre=`.
 - [x] **`/art` in C-Mail (API 0.9.5)** — rendered verbatim like cIRC (`SplitLines`).
 - [x] **cIRC 0.9.4 help** — `/tarot` and `/spin` added to the `/help` reference (they
       already work via the pass-through slash-command path, rendering as action messages).
