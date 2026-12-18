@@ -85,6 +85,9 @@ function StartConversation(sess: TCsSession; const recipientUsername: string;
   out conversationId, otherUsername, err: string): Boolean;
 function SendCMail(sess: TCsSession; const conversationId, content: string;
   out messageId, err: string): Boolean;
+{ Soft-delete your own C-Mail message (API 0.9.8); irreversible. }
+function DeleteCMail(sess: TCsSession; const conversationId, messageId: string;
+  out err: string): Boolean;
 function MarkCMailRead(sess: TCsSession; const conversationId: string;
   out err: string): Boolean;
 { Publish/clear your "is typing" flag in a conversation. }
@@ -552,6 +555,12 @@ function DeleteChatMessage(sess: TCsSession; const roomId, messageId: string;
   out err: string): Boolean;
 begin
   Result := DeleteAt(sess, '/v1/circ/' + roomId + '/messages/' + messageId, err);
+end;
+
+function DeleteCMail(sess: TCsSession; const conversationId, messageId: string;
+  out err: string): Boolean;
+begin
+  Result := DeleteAt(sess, '/v1/cmail/' + conversationId + '/messages/' + messageId, err);
 end;
 
 function AnnouncePresence(sess: TCsSession; const roomId: string; lastActivity: Int64;

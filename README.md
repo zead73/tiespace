@@ -29,7 +29,7 @@ markers, and select mode (`Tab`) for acting on a message.*
 
 ## Status
 
-A working, human-driven client, current with the **Cyberspace API v0.9.6**
+A working, human-driven client, current with the **Cyberspace API v0.9.8**
 and confirmed against a live account.
 
 **Auth** — in-TUI login (`Q` logs out to it; OPTIONAL reads the password from `~/.cs-pw`,
@@ -123,7 +123,7 @@ remembers the email), session restore, token refresh, `0600` credential file.
   that reports your own activity; `/art` ASCII-art posts are base64-decoded and
   rendered verbatim; in select mode (`Tab`), `d` deletes your own message, `i`
   views a message's image, and `f` reports a message
-- C-Mail (`M`): conversation list, start new by username, live DM stream, send,
+- C-Mail (`M`): conversation list, start new by username, live DM stream, send, delete your own message (`Tab` select, `d`),
   mark-read, and typing indicators (both directions)
 
 **M4 polish is complete** — notes, settings, watches, richer markdown,

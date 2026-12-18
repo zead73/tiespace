@@ -63,6 +63,7 @@ begin
     'chat': begin perMin := 15; perDay := 1000; end;  // API 0.8.8: 300 -> 1000/day
     'chat_delete': begin perMin := 5; perDay := 30; end;
     'cmail': begin perMin := 15; perDay := 1000; end; // API 0.8.8: 300 -> 1000/day
+    'cmail_delete': begin perMin := 5; perDay := 30; end; // API 0.9.8
     'cmail_start': begin perMin := 5; perDay := 50; end;
     'guild_thread': begin perMin := 2; perDay := 24; end; // API 0.8.8: 15 -> 24/day
     'guild_join': begin perMin := 3; perDay := 15; end;

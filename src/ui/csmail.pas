@@ -84,6 +84,9 @@ var
   typeHbMs, typeStaleMs: Integer;
   lastTypePost, lastKeyTime: TDateTime;
   wasTyping: Boolean;
+  lineMsg: array of Integer; // message index each line belongs to
+  selMode: Boolean;
+  selId: string; // selected message, by id: indexes shift as messages arrive
 
   function MaxTop: Integer;
   begin
@@ -206,6 +209,7 @@ var
     wrapped: TTextLines;
   begin
     SetLength(lines, 0);
+    SetLength(lineMsg, 0);
     textW := ScreenCols - 2;
     if textW < 8 then
       textW := 8;
@@ -246,9 +250,52 @@ var
         if msgs[i].GifUrl <> '' then
           RLAdd(lines, '  🖼 [gif]', cpMeta);
       end;
+      while Length(lineMsg) < Length(lines) do
+      begin
+        SetLength(lineMsg, Length(lineMsg) + 1);
+        lineMsg[High(lineMsg)] := i;
+      end;
     end;
     if Length(lines) = 0 then
       RLAdd(lines, '(no messages yet — say hello)', cpMeta);
+  end;
+
+  procedure ScrollToSel;
+  var
+    i, mi, first, last: Integer;
+  begin
+    mi := IndexOfMsg(selId);
+    first := -1;
+    last := -1;
+    for i := 0 to High(lineMsg) do
+      if lineMsg[i] = mi then
+      begin
+        if first < 0 then
+          first := i;
+        last := i;
+      end;
+    if first < 0 then
+      Exit;
+    if last >= top + visible then
+      top := last - visible + 1;
+    if first < top then
+      top := first;
+  end;
+
+  { Move the selection by delta messages, clamped to the ends. }
+  procedure MoveSel(delta: Integer);
+  var
+    mi: Integer;
+  begin
+    mi := IndexOfMsg(selId) + delta;
+    if mi < 0 then
+      mi := 0;
+    if mi > High(msgs) then
+      mi := High(msgs);
+    if mi < 0 then
+      Exit;
+    selId := msgs[mi].Id;
+    ScrollToSel;
   end;
 
   function SubByCols(const s: string; startCol, widthCols: Integer): string;
@@ -310,7 +357,12 @@ var
     begin
       idx := top + i;
       if idx <= High(lines) then
+      begin
+        if selMode and (idx <= High(lineMsg)) and
+           (lineMsg[idx] = IndexOfMsg(selId)) then
+          DrawText(1 + i, 0, cpAccent, '▎', True);
         DrawText(1 + i, 1, lines[idx].Pair, lines[idx].Text, lines[idx].Bold);
+      end;
     end;
 
     // Typing line (just above the input).
@@ -323,11 +375,17 @@ var
       UICursorVisible(False);
       DrawBar(ScreenRows - 1, cpError, ' ' + err);
     end
+    else if selMode then
+    begin
+      UICursorVisible(False);
+      DrawBar(ScreenRows - 1, cpStatus,
+        ' SELECT · j/k pick · d delete own · Esc/Tab back');
+    end
     else if inputBuf = '' then
     begin
       DrawBar(ScreenRows - 1, cpText, '');
       DrawText(ScreenRows - 1, 0, cpMeta,
-        '> type a message · Enter send · ↑/PgUp scroll · Esc back');
+        '> type a message · Enter send · ↑/PgUp scroll · Tab select · Esc back');
       UICursorVisible(True);
       UIPlaceCursor(ScreenRows - 1, 2);
     end
@@ -419,6 +477,36 @@ var
       top := MaxTop;
   end;
 
+  procedure DoDeleteMsg;
+  var
+    i: Integer;
+    id, derr, lerr: string;
+  begin
+    i := IndexOfMsg(selId);
+    if i < 0 then
+      Exit;
+    if msgs[i].Username <> sess.Username then
+      err := 'You can only delete your own messages.'
+    else if msgs[i].Deleted then
+      err := 'Already deleted.'
+    else if not Limiter.Check('cmail_delete', lerr) then
+      err := lerr
+    else if UIConfirm('Delete your message for both of you? This cannot be undone.') then
+    begin
+      id := msgs[i].Id;
+      if DeleteCMail(sess, conversationId, id, derr) then
+      begin
+        Limiter.Note('cmail_delete');
+        // The stream delivers the soft-delete too; reflect it now.
+        msgs[i].Deleted := True;
+        msgs[i].Content := '[DELETED]';
+        BuildLines;
+      end
+      else
+        err := 'Delete failed: ' + derr;
+    end;
+  end;
+
   procedure DoSend;
   var
     mid, serr, lerr: string;
@@ -453,6 +541,8 @@ begin
   typeHbMs := 3000;
   typeStaleMs := 9000;
   wasTyping := False;
+  selMode := False;
+  selId := '';
   lastTypePost := Now;
   lastKeyTime := Now;
 
@@ -495,26 +585,46 @@ begin
       key := UIGetKey;
       if (key <> -1) and (err <> '') then
         err := '';
-      case key of
-        -1: ;
-        27: Break;
-        10, 13, KEY_ENTER: DoSend;
-        KEY_BACKSPACE, 127, 8: BackspaceInput;
-        KEY_LEFT: inputCur := PrevCharBoundary(inputBuf, inputCur);
-        KEY_RIGHT: inputCur := NextCharBoundary(inputBuf, inputCur);
-        KEY_HOME: inputCur := 0;
-        KEY_END: inputCur := Length(inputBuf);
-        KEY_UP: ScrollUp(1);
-        KEY_DOWN: ScrollDown(1);
-        KEY_PPAGE: ScrollUp(visible);
-        KEY_NPAGE: ScrollDown(visible);
-        keyPaste: InsertInput(PasteText(False));
+      if selMode then
+        case key of
+          -1: ;
+          27, 9, 10, 13, KEY_ENTER: selMode := False;
+          Ord('j'), KEY_DOWN: MoveSel(1);
+          Ord('k'), KEY_UP: MoveSel(-1);
+          Ord('g'): MoveSel(-Length(msgs));
+          Ord('G'): MoveSel(Length(msgs));
+          KEY_PPAGE: ScrollUp(visible);
+          KEY_NPAGE: ScrollDown(visible);
+          Ord('d'): DoDeleteMsg;
+        end
       else
-        if (key >= 32) and (key <= 126) then
-          InsertInput(Chr(key))
-        else if (key >= 128) and (key <= 255) then
-          InsertInput(Chr(key));
-      end;
+        case key of
+          -1: ;
+          27: Break;
+          9: // Tab → select mode (to delete a message)
+            if Length(msgs) > 0 then
+            begin
+              selMode := True;
+              selId := msgs[High(msgs)].Id;
+              ScrollToSel;
+            end;
+          10, 13, KEY_ENTER: DoSend;
+          KEY_BACKSPACE, 127, 8: BackspaceInput;
+          KEY_LEFT: inputCur := PrevCharBoundary(inputBuf, inputCur);
+          KEY_RIGHT: inputCur := NextCharBoundary(inputBuf, inputCur);
+          KEY_HOME: inputCur := 0;
+          KEY_END: inputCur := Length(inputBuf);
+          KEY_UP: ScrollUp(1);
+          KEY_DOWN: ScrollDown(1);
+          KEY_PPAGE: ScrollUp(visible);
+          KEY_NPAGE: ScrollDown(visible);
+          keyPaste: InsertInput(PasteText(False));
+        else
+          if (key >= 32) and (key <= 126) then
+            InsertInput(Chr(key))
+          else if (key >= 128) and (key <= 255) then
+            InsertInput(Chr(key));
+        end;
     until False;
   finally
     UICursorVisible(False);
