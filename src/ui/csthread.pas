@@ -221,21 +221,25 @@ var
   procedure LoadReplies(reset: Boolean);
   var
     page: TReplyArray;
-    oldLen, k: Integer;
+    oldLen, k, tries: Integer;
   begin
     if reset then
     begin
       SetLength(replies, 0);
       cursor := '';
     end;
-    page := FetchRepliesPage(sess, entry.PostId, cursor, nextCursor, err);
-    if err <> '' then
-      errOk := False; // a load failure is an error
-    oldLen := Length(replies);
-    SetLength(replies, oldLen + Length(page));
-    for k := 0 to High(page) do
-      replies[oldLen + k] := page[k];
-    cursor := nextCursor;
+    tries := 0;
+    repeat
+      page := FetchRepliesPage(sess, entry.PostId, cursor, nextCursor, err);
+      Inc(tries);
+      if err <> '' then
+        errOk := False; // a load failure is an error
+      oldLen := Length(replies);
+      SetLength(replies, oldLen + Length(page));
+      for k := 0 to High(page) do
+        replies[oldLen + k] := page[k];
+      cursor := nextCursor;
+    until not SkipEmptyPage(Length(page), cursor, err, tries);
   end;
 
   procedure BuildLines; forward;

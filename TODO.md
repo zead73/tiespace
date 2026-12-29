@@ -7,7 +7,7 @@ the M4 "polish" bucket, tracked here so we can check items off as we land them.
 ## API 1.0.0
 
 M4 was tracked against API v0.9.8; the API has since moved through v0.9.9 (bug
-fixes only, no client change needed) to v1.0.0, which adds several independent
+fixes; the empty-page cursor fix did need a client change, see below) to v1.0.0, which adds several independent
 surfaces. Tracked here one at a time, same as the 0.9.x items below were.
 
 - [x] **TOTP two-factor login** — `POST /v1/auth/login` can now 403
@@ -205,3 +205,11 @@ Auto-watched when you reply or are @mentioned; also manual watch/unwatch.
   `filterNSFW` and `autoWatchOnReply`, so building them near each other avoids rework.
 - **Notes** is the most self-contained (a standalone view that reuses the composer),
   so it's the easiest single win to start with.
+
+- [x] **Empty pages with a cursor (API 0.9.9)** — a page of entries, guild
+      threads or replies can come back empty and still carry a cursor, so an
+      empty page isn't the end. `csmodels.SkipEmptyPage` (unit-tested) decides
+      when to fetch the next one; the feed, topics, jukebox, profile entries,
+      guild threads and thread replies now step over empty pages, up to
+      `MAX_EMPTY_PAGE_SKIPS` (5) per load, so a filtered-out page no longer
+      shows "no entries" with more behind it.

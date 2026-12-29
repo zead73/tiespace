@@ -255,6 +255,17 @@ function RelativeTime(const isoUtc: string): string;
 { Decode HTML entities (&amp; &lt; &#39; …) into plain UTF-8 text. }
 function DecodeEntities(const s: string): string;
 
+const
+  { How many extra empty pages one load will step over before giving up. }
+  MAX_EMPTY_PAGE_SKIPS = 5;
+
+{ API 0.9.9: a page of entries/threads/replies can be empty and still carry a
+  cursor (e.g. every item on it was filtered out), so an empty page is not the
+  end. True when the page just fetched was empty, there is more behind it, it
+  didn't fail, and `tries` pages haven't already been spent. }
+function SkipEmptyPage(pageLen: Integer; const nextCursor, err: string;
+  tries: Integer): Boolean;
+
 { Parse a decimal coordinate (a '.' decimal point, locale-independent) and check
   it falls within [lo, hi]. Returns False on non-numeric input or out of range. }
 function ParseCoord(const s: string; lo, hi: Double; out v: Double): Boolean;
@@ -1107,6 +1118,13 @@ begin
     Result := IntToStr(secs div (7 * 86400)) + 'w'
   else
     Result := Copy(isoUtc, 1, 10);
+end;
+
+function SkipEmptyPage(pageLen: Integer; const nextCursor, err: string;
+  tries: Integer): Boolean;
+begin
+  Result := (pageLen = 0) and (nextCursor <> '') and (err = '') and
+    (tries < MAX_EMPTY_PAGE_SKIPS);
 end;
 
 function ParseCoord(const s: string; lo, hi: Double; out v: Double): Boolean;

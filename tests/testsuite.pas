@@ -235,6 +235,16 @@ begin
   EqS(NotificationPhrase(nt), 'cancelled an event: Party', 'Event: notification phrase');
 end;
 
+procedure TestSkipEmptyPage;
+begin
+  EqB(SkipEmptyPage(0, 'c1', '', 1), True, 'SkipEmptyPage: empty page with a cursor -> keep going');
+  EqB(SkipEmptyPage(3, 'c1', '', 1), False, 'SkipEmptyPage: page with items -> stop');
+  EqB(SkipEmptyPage(0, '', '', 1), False, 'SkipEmptyPage: empty and no cursor -> the real end');
+  EqB(SkipEmptyPage(0, 'c1', '[X] boom', 1), False, 'SkipEmptyPage: error -> stop');
+  EqB(SkipEmptyPage(0, 'c1', '', MAX_EMPTY_PAGE_SKIPS - 1), True, 'SkipEmptyPage: last allowed retry');
+  EqB(SkipEmptyPage(0, 'c1', '', MAX_EMPTY_PAGE_SKIPS), False, 'SkipEmptyPage: gives up at the cap');
+end;
+
 procedure TestRelativeTime;
 begin
   // Deterministic: a date this far in the past always renders as its ISO date,
@@ -535,6 +545,7 @@ begin
   TestParsers;
   TestEntrySummary;
   TestRelativeTime;
+  TestSkipEmptyPage;
   TestEvents;
   TestParseCoord;
   TestParseLatLon;

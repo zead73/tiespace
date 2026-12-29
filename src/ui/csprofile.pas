@@ -196,7 +196,7 @@ var
   procedure LoadEntries(reset: Boolean);
   var
     page: TEntryArray;
-    oldLen, k: Integer;
+    oldLen, k, tries: Integer;
   begin
     if reset then
     begin
@@ -207,15 +207,23 @@ var
     end
     else
     begin
-      if cursor = '' then
-        Exit;
-      page := FetchUserPosts(sess, username, cursor, nextCursor, err);
-      oldLen := Length(entries);
-      SetLength(entries, oldLen + Length(page));
-      for k := 0 to High(page) do
-        entries[oldLen + k] := page[k];
-      cursor := nextCursor;
+      tries := 0;
+      while cursor <> '' do
+      begin
+        page := FetchUserPosts(sess, username, cursor, nextCursor, err);
+        Inc(tries);
+        oldLen := Length(entries);
+        SetLength(entries, oldLen + Length(page));
+        for k := 0 to High(page) do
+          entries[oldLen + k] := page[k];
+        cursor := nextCursor;
+        if not SkipEmptyPage(Length(page), cursor, err, tries) then
+          Break;
+      end;
     end;
+    // an empty first page can still have more behind it
+    if reset and (Length(entries) = 0) then
+      LoadEntries(False);
   end;
 
   procedure DoFollowToggle;

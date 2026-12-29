@@ -106,27 +106,36 @@ var
   cursor, nextCursor, err: string;
   sel, top, visible, key: Integer;
 
+  procedure LoadMore; forward;
+
   procedure LoadFirst;
   begin
     entries := FetchTopicPosts(sess, id, '', nextCursor, err);
     cursor := nextCursor;
     sel := 0;
     top := 0;
+    if Length(entries) = 0 then
+      LoadMore;
   end;
 
   procedure LoadMore;
   var
     page: TEntryArray;
-    oldLen, k: Integer;
+    oldLen, k, tries: Integer;
   begin
-    if cursor = '' then
-      Exit;
-    page := FetchTopicPosts(sess, id, cursor, nextCursor, err);
-    oldLen := Length(entries);
-    SetLength(entries, oldLen + Length(page));
-    for k := 0 to High(page) do
-      entries[oldLen + k] := page[k];
-    cursor := nextCursor;
+    tries := 0;
+    while cursor <> '' do
+    begin
+      page := FetchTopicPosts(sess, id, cursor, nextCursor, err);
+      Inc(tries);
+      oldLen := Length(entries);
+      SetLength(entries, oldLen + Length(page));
+      for k := 0 to High(page) do
+        entries[oldLen + k] := page[k];
+      cursor := nextCursor;
+      if not SkipEmptyPage(Length(page), cursor, err, tries) then
+        Break;
+    end;
   end;
 
   procedure RenderRow(y: Integer; const e: TEntry; selected: Boolean);
