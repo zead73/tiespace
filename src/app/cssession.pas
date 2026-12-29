@@ -31,8 +31,10 @@ type
   public
     constructor Create(const ABaseUrl: string);
     destructor Destroy; override;
-    { Log in with credentials; persists the refresh token on success. }
-    function Login(const AEmail, APassword: string): Boolean;
+    { Log in with credentials; persists the refresh token on success. ACode is
+      the 6-digit TOTP code, required only when the account has 2FA enabled
+      (a first attempt without one raises ECsApi with Code = TOTP_REQUIRED). }
+    function Login(const AEmail, APassword: string; const ACode: string = ''): Boolean;
     { Exchange the stored refresh token for a fresh idToken. }
     function Refresh: Boolean;
     { Restore a persisted session and refresh it. True if a usable session came back. }
@@ -104,7 +106,7 @@ begin
   end;
 end;
 
-function TCsSession.Login(const AEmail, APassword: string): Boolean;
+function TCsSession.Login(const AEmail, APassword: string; const ACode: string): Boolean;
 var
   body, resp, d: TJSONObject;
 begin
@@ -112,6 +114,8 @@ begin
   try
     body.Add('email', AEmail);
     body.Add('password', APassword);
+    if ACode <> '' then
+      body.Add('code', ACode);
     resp := FClient.PostJSONObj('/v1/auth/login', body);
     try
       d := CsData(resp);

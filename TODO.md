@@ -4,6 +4,38 @@ Everything through M3 plus discovery (feed, threads, compose, profiles, search,
 topics, bookmarks, notifications, cIRC, C-Mail, guilds) is done. What remains is
 the M4 "polish" bucket, tracked here so we can check items off as we land them.
 
+## API 1.0.0
+
+M4 was tracked against API v0.9.8; the API has since moved through v0.9.9 (bug
+fixes only, no client change needed) to v1.0.0, which adds several independent
+surfaces. Tracked here one at a time, same as the 0.9.x items below were.
+
+- [x] **TOTP two-factor login** — `POST /v1/auth/login` can now 403
+      `TOTP_REQUIRED`; `cssession.Login` gained an optional `code` param, and
+      `ui/cslogin.pas` adds a second stage prompting for the 6-digit code on that
+      response, then retries. Esc from the code prompt returns to credentials.
+- [x] **Email verification** — `403 EMAIL_NOT_VERIFIED` on an authenticated
+      request (e.g. the post-login `/v1/users/me` lookup) surfaces an inline
+      `Ctrl+R` hint on the login screen that calls the new
+      `POST /v1/auth/resend-verification` (`csapi.ResendVerification`); rate rule
+      `verify_resend` = 1/min, 5/hour. Unverified-email 403s elsewhere in the app
+      (any authenticated call, not just login) still show as a raw `[CODE] message`
+      error rather than offering a resend — not built.
+- [ ] **Image upload** — `POST /v1/images?context=post|reply|note|circ|cmail|profile`,
+      supporters only, raw bytes body (not JSON), 2MB cap, 5/min·16/day. Would let
+      the composer attach an image instead of being audio-only/website-only.
+- [ ] **Feed filters** — `GET /v1/posts?feed=following|friends|interests|discussions`,
+      alongside the existing `audio`/`genre` filters.
+- [ ] **Block / mute** — `POST|DELETE /v1/users/:username/block`, `.../mute`,
+      `GET /v1/users/me/blocks|mutes`. 10/min, 100/day shared.
+- [ ] **Wiki (read-only)** — `GET /v1/wiki`, `/v1/wiki/:slug`,
+      `/v1/wiki/:slug/revisions`. 30/min.
+- [ ] **Tarot readings (REST)** — `POST/GET/DELETE /v1/tarot`, separate from the
+      existing cIRC `/tarot` chat command. 3/min, 30/day for creation.
+- [ ] **Settings: 15 new fields** — e.g. `showGuildPostsInFeed`, `imageColor`,
+      `colorNicknames`; `ui/cssettings.pas` already reads/writes dynamically for
+      notification types but its static field list would need extending.
+
 ## API-backed (endpoints exist; the client just doesn't use them yet)
 
 ### Profile editing — PATCH /v1/users/me ✅ done (`e` on your own profile)

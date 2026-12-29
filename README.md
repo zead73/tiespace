@@ -33,7 +33,9 @@ A working, human-driven client, current with the **Cyberspace API v0.9.8**
 and confirmed against a live account.
 
 **Auth** — in-TUI login (`Q` logs out to it; OPTIONAL reads the password from `~/.cs-pw`,
-remembers the email), session restore, token refresh, `0600` credential file.
+remembers the email), session restore, token refresh, `0600` credential file. An
+account with two-factor enabled is prompted for its 6-digit TOTP code on login
+(API 1.0.0); an unverified email surfaces a `Ctrl+R` resend-verification hint.
 
 **Read / write (social)** — press `?` in the feed for the full keybinding list
 - feed (paginated `GET /v1/posts`); `c` new entry, `d` delete your own

@@ -150,6 +150,10 @@ function FlagReply(sess: TCsSession; const replyId, reason: string;
 function FlagChatMessage(sess: TCsSession; const roomId, messageId, reason: string;
   out already: Boolean; out err: string): Boolean;
 
+{ Resend the account's verification email (API 1.0.0). Authenticated requests
+  403 EMAIL_NOT_VERIFIED until the link is followed. Rate limit: 1/min, 5/hour. }
+function ResendVerification(sess: TCsSession; out err: string): Boolean;
+
 implementation
 
 uses
@@ -1157,6 +1161,28 @@ function FlagChatMessage(sess: TCsSession; const roomId, messageId, reason: stri
 begin
   Result := PostFlag(sess, '/v1/circ/' + roomId + '/messages/' + messageId + '/flag',
     reason, already, err);
+end;
+
+function ResendVerification(sess: TCsSession; out err: string): Boolean;
+var
+  body, env: TJSONObject;
+begin
+  Result := False;
+  err := '';
+  body := TJSONObject.Create;
+  try
+    body.Add('idToken', sess.IdToken);
+    try
+      env := sess.Client.PostJSONObj('/v1/auth/resend-verification', body);
+      env.Free;
+      Result := True;
+    except
+      on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+      on E: Exception do err := E.Message;
+    end;
+  finally
+    body.Free;
+  end;
 end;
 
 end.

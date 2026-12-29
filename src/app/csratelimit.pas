@@ -75,6 +75,7 @@ begin
     'profile': begin perMin := 2; perDay := 15; end; // PATCH /v1/users/me
     'flag': begin perMin := 5; perDay := 50; end; // shared budget; 20/hr is server-side
     'poke': begin perHour := 1; perDay := 8; end; // across all users, not per user
+    'verify_resend': begin perMin := 1; perHour := 5; end; // API 1.0.0
   else
     Result := False; // no known rule -> unlimited client-side
   end;
