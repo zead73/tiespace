@@ -149,7 +149,7 @@ var
 
 procedure ShowHelp;
 const
-  h: array[0..22] of string = (
+  h: array[0..23] of string = (
     '+----------------------------------------------------------------------+',
     '|                        TIESPACE - KEYBINDINGS                        |',
     '+----------------------------------+-----------------------------------+',
@@ -172,6 +172,7 @@ const
     '|   In Notes     [d] Delete                                            |',
     '|   In Thread    [c] Reply [i] Images [d] Delete [w] Watch [q] Back    |',
     '|   In Chat/Mail [Type+Enter] Send [Up/PgUp] Scroll  [Esc] Back        |',
+    '|   In Profile   [f] Follow [P] Poke [x] Block [m] Mute                |',
     '+----------------------------------------------------------------------+'
   );
 var
@@ -270,8 +271,8 @@ begin
                 DrawCell(2 + i, line, 36, 35);
               end;
       16:     Seg(2 + i, line, 1, 70, cpAccent, True);    // CONTEXT SHORTCUTS
-      17..21: DrawContext(2 + i, line);                    // context rows
-    end;                                                   // 0/2/15/22: borders
+      17..22: DrawContext(2 + i, line);                    // context rows
+    end;                                                   // 0/2/15/23: borders
   end;
 
   // Sits just below the box, centred under it; clamped so it stays on screen.

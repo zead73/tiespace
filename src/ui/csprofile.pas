@@ -81,7 +81,7 @@ var
   userId, displayName, bio, cursor, nextCursor, err, joined, followId: string;
   followers, following: Integer;
   sel, listTop, hdrH, listVisible, key: Integer;
-  loaded, iFollow: Boolean;
+  loaded, iFollow, iBlock, iMute: Boolean;
 
   procedure LoadProfile;
   var
@@ -117,8 +117,14 @@ var
     // Do we follow this user? (Needed to offer unfollow.) Skip for our own.
     iFollow := False;
     followId := '';
+    iBlock := False;
+    iMute := False;
     if loaded and (userId <> '') and (userId <> sess.UserId) then
+    begin
       iFollow := FindFollowing(sess, userId, followId, fErr);
+      IsBlocked(sess, username, iBlock, fErr);
+      IsMuted(sess, username, iMute, fErr);
+    end;
 
     SetLength(guilds, 0);
     if loaded then
@@ -177,6 +183,12 @@ var
         RLAdd(header, '✓ following  (f to unfollow)  ·  P poke', cpAccent)
       else
         RLAdd(header, 'not following  (f to follow)  ·  P poke', cpMeta);
+      if iBlock then
+        RLAdd(header, '⛔ blocked  (x to unblock)', cpError)
+      else if iMute then
+        RLAdd(header, '🔇 muted  (m to unmute, x to block)', cpMeta)
+      else
+        RLAdd(header, 'x to block  ·  m to mute', cpMeta);
     end;
     RLAdd(header, HLine(textW), cpMeta);
   end;
@@ -253,6 +265,92 @@ var
       err := ferr;
   end;
 
+  procedure DoBlockToggle;
+  var
+    berr, lerr: string;
+  begin
+    if userId = '' then
+      Exit;
+    if userId = sess.UserId then
+    begin
+      err := 'You can''t block yourself.';
+      Exit;
+    end;
+    if not Limiter.Check('block_mute', lerr) then
+    begin
+      err := lerr;
+      Exit;
+    end;
+    if iBlock then
+    begin
+      if UnblockUser(sess, username, berr) then
+      begin
+        Limiter.Note('block_mute');
+        iBlock := False;
+        err := 'Unblocked @' + username;
+      end
+      else
+        err := 'Unblock failed: ' + berr;
+    end
+    else
+    begin
+      if UIConfirm('Block @' + username + '? This removes any follow both ways and blocks C-Mail/poking.') and
+         BlockUser(sess, username, berr) then
+      begin
+        Limiter.Note('block_mute');
+        iBlock := True;
+        err := 'Blocked @' + username;
+      end
+      else if berr <> '' then
+        err := 'Block failed: ' + berr;
+    end;
+    // Blocking changes the follow relationship both ways, so refresh.
+    berr := err;
+    LoadProfile;
+    if err = '' then
+      err := berr;
+  end;
+
+  procedure DoMuteToggle;
+  var
+    merr, lerr: string;
+  begin
+    if userId = '' then
+      Exit;
+    if userId = sess.UserId then
+    begin
+      err := 'You can''t mute yourself.';
+      Exit;
+    end;
+    if not Limiter.Check('block_mute', lerr) then
+    begin
+      err := lerr;
+      Exit;
+    end;
+    if iMute then
+    begin
+      if UnmuteUser(sess, username, merr) then
+      begin
+        Limiter.Note('block_mute');
+        iMute := False;
+        err := 'Unmuted @' + username;
+      end
+      else
+        err := 'Unmute failed: ' + merr;
+    end
+    else
+    begin
+      if MuteUser(sess, username, merr) then
+      begin
+        Limiter.Note('block_mute');
+        iMute := True;
+        err := 'Muted @' + username;
+      end
+      else
+        err := 'Mute failed: ' + merr;
+    end;
+  end;
+
   procedure DoPoke;
   var
     perr, lerr: string;
@@ -327,6 +425,14 @@ var
       else
         fLabel := ' · f follow';
       fLabel := fLabel + ' · P poke';
+      if iBlock then
+        fLabel := fLabel + ' · x unblock'
+      else
+        fLabel := fLabel + ' · x block';
+      if iMute then
+        fLabel := fLabel + ' · m unmute'
+      else
+        fLabel := fLabel + ' · m mute';
     end;
 
     hdrH := Length(header);
@@ -413,6 +519,10 @@ begin
         DoFollowToggle;
       Ord('P'):
         DoPoke;
+      Ord('x'):
+        DoBlockToggle;
+      Ord('m'):
+        DoMuteToggle;
       Ord('e'):
         if userId = sess.UserId then
           if EditOwnProfile(sess) then

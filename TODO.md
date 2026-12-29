@@ -29,8 +29,15 @@ surfaces. Tracked here one at a time, same as the 0.9.x items below were.
       the mode; `F` (new remappable launcher key, `kaFeedFilter`) cycles
       All → Following → Friends → Interests → Discussions, reloading the feed and
       showing the active mode in the header. Help screen gained a row for it.
-- [ ] **Block / mute** — `POST|DELETE /v1/users/:username/block`, `.../mute`,
-      `GET /v1/users/me/blocks|mutes`. 10/min, 100/day shared.
+- [x] **Block / mute** — `POST|DELETE /v1/users/:username/block`, `.../mute`,
+      `GET /v1/users/me/blocks|mutes`. 10/min, 100/day shared (rate rule
+      `block_mute`). `ui/csprofile.pas`: `x` block/unblock (confirmed, since it's
+      a two-way relationship change), `m` mute/unmute; status shown in the
+      profile header and status line. `csapi.IsBlocked`/`IsMuted` page the
+      `me/blocks`/`me/mutes` lists looking for the viewed username — the exact
+      list-item shape isn't pinned in the docs, so the match is defensive
+      (top-level `username`, or nested under `user`/`blockedUser`/`mutedUser`);
+      unverified against a live account.
 - [ ] **Wiki (read-only)** — `GET /v1/wiki`, `/v1/wiki/:slug`,
       `/v1/wiki/:slug/revisions`. 30/min.
 - [ ] **Tarot readings (REST)** — `POST/GET/DELETE /v1/tarot`, separate from the

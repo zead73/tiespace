@@ -77,7 +77,10 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
 - notifications (`n`): list, unread badge, mark-read / mark-all, open the thread
 - profile view (`p`): bio, stats, links, the user's guilds (their member guild
   plus any apprenticeships), and their entries; `f` follow/unfollow, `P` poke (a
-  nudge notification; 1/hour). On **your own** profile, `e` opens a profile
+  nudge notification; 1/hour); `x` block/unblock (API 1.0.0, confirmed — it drops
+  any follow both ways and blocks C-Mail/poking), `m` mute/unmute (client-side
+  only: hides their entries and notifications without touching the follow
+  relationship). On **your own** profile, `e` opens a profile
   editor — display name, bio (multi-line), website URL + name, location name, and
   the **map coordinates** that place you on the Cyberspace globe (also reachable
   from **Settings → Edit profile**). Fields pre-fill

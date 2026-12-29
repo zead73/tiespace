@@ -75,6 +75,21 @@ function UnfollowUser(sess: TCsSession; const followId: string; out err: string)
 function FindFollowing(sess: TCsSession; const followedUserId: string;
   out followId, err: string): Boolean;
 
+{ Block/mute a user by username (API 1.0.0). Blocking drops follows both ways
+  and blocks C-Mail/poking; muting is client-side only (hides their entries,
+  silences notifications) and doesn't touch the follow relationship. Shared
+  rate limit across block/unblock/mute/unmute: 10/min, 100/day. }
+function BlockUser(sess: TCsSession; const username: string; out err: string): Boolean;
+function UnblockUser(sess: TCsSession; const username: string; out err: string): Boolean;
+function MuteUser(sess: TCsSession; const username: string; out err: string): Boolean;
+function UnmuteUser(sess: TCsSession; const username: string; out err: string): Boolean;
+{ Whether you currently block/mute a user; pages through GET /v1/users/me/blocks
+  or /mutes looking for a matching username. }
+function IsBlocked(sess: TCsSession; const username: string; out blocked: Boolean;
+  out err: string): Boolean;
+function IsMuted(sess: TCsSession; const username: string; out muted: Boolean;
+  out err: string): Boolean;
+
 { Bookmark an entry; remove a bookmark by its document id. }
 function CreateBookmarkPost(sess: TCsSession; const postId: string;
   out bookmarkId, err: string): Boolean;
@@ -863,6 +878,100 @@ begin
     on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
     on E: Exception do err := E.Message;
   end;
+end;
+
+function BlockUser(sess: TCsSession; const username: string; out err: string): Boolean;
+begin
+  Result := PostNoBody(sess, '/v1/users/' + username + '/block', err);
+end;
+
+function UnblockUser(sess: TCsSession; const username: string; out err: string): Boolean;
+begin
+  Result := DeleteAt(sess, '/v1/users/' + username + '/block', err);
+end;
+
+function MuteUser(sess: TCsSession; const username: string; out err: string): Boolean;
+begin
+  Result := PostNoBody(sess, '/v1/users/' + username + '/mute', err);
+end;
+
+function UnmuteUser(sess: TCsSession; const username: string; out err: string): Boolean;
+begin
+  Result := DeleteAt(sess, '/v1/users/' + username + '/mute', err);
+end;
+
+{ Shared scan for IsBlocked/IsMuted: pages a relationship list looking for a row
+  whose username (top-level or nested under "user") matches. }
+function FindUsernameInList(sess: TCsSession; const basePath, username: string;
+  out found: Boolean; out err: string): Boolean;
+var
+  env: TJSONObject;
+  o: TJSONObject;
+  d, sub: TJSONData;
+  a: TJSONArray;
+  i, page: Integer;
+  cursor, path, uname: string;
+begin
+  Result := False;
+  found := False;
+  err := '';
+  cursor := '';
+  page := 0;
+  try
+    repeat
+      path := basePath + '?limit=50';
+      if cursor <> '' then
+        path := path + '&cursor=' + cursor;
+      env := sess.Client.GetJSONObj(path);
+      try
+        d := env.Find('data');
+        if d is TJSONArray then
+        begin
+          a := TJSONArray(d);
+          for i := 0 to a.Count - 1 do
+            if a.Items[i] is TJSONObject then
+            begin
+              o := TJSONObject(a.Items[i]);
+              uname := o.Get('username', '');
+              if uname = '' then
+              begin
+                sub := o.Find('user');
+                if sub = nil then sub := o.Find('blockedUser');
+                if sub = nil then sub := o.Find('mutedUser');
+                if sub is TJSONObject then
+                  uname := TJSONObject(sub).Get('username', '');
+              end;
+              if uname = username then
+              begin
+                found := True;
+                Result := True;
+                Exit;
+              end;
+            end;
+        end;
+        cursor := env.Get('cursor', '');
+      finally
+        env.Free;
+      end;
+      Inc(page);
+    until (cursor = '') or (page >= 10); // bound the scan
+    Result := True;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
+end;
+
+function IsBlocked(sess: TCsSession; const username: string; out blocked: Boolean;
+  out err: string): Boolean;
+begin
+  Result := FindUsernameInList(sess, '/v1/users/me/blocks', username, blocked, err);
+end;
+
+function IsMuted(sess: TCsSession; const username: string; out muted: Boolean;
+  out err: string): Boolean;
+begin
+  Result := FindUsernameInList(sess, '/v1/users/me/mutes', username, muted, err);
 end;
 
 function FetchGuild(sess: TCsSession; const slug: string;
