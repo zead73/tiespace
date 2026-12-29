@@ -67,6 +67,10 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
 - wiki (`w`, API 1.0.0): the site wiki, read-only here (editing is on the
   website); a page list, Enter opens a page rendered as markdown, `v` shows its
   revision history (author + age; Enter reads a past revision)
+- tarot (`T`, API 1.0.0 REST — separate from the `/tarot` cIRC chat command): a
+  list of your past three-card (past/present/future) readings; `c` draws a new
+  one with an optional question, Enter reads a reading's card names, reversed
+  state, fortune, keywords and meaning, `i` views any card art, `d` deletes
 - compose: multi-line UTF-8 editor (new entries can add an optional title and up
   to 3 topics, and — for feed entries, not guild threads — an optional
   **content warning**, an NSFW flag, a **disable-replies** choice (fixed once

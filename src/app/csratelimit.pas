@@ -77,6 +77,7 @@ begin
     'poke': begin perHour := 1; perDay := 8; end; // across all users, not per user
     'verify_resend': begin perMin := 1; perHour := 5; end; // API 1.0.0
     'block_mute': begin perMin := 10; perDay := 100; end; // API 1.0.0, shared block/mute/un-
+    'tarot': begin perMin := 3; perDay := 30; end; // API 1.0.0, REST readings
   else
     Result := False; // no known rule -> unlimited client-side
   end;

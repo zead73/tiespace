@@ -46,8 +46,16 @@ surfaces. Tracked here one at a time, same as the 0.9.x items below were.
       `FetchWikiPage`/`FetchWikiRevisions`. Read-only endpoints aren't
       client-side rate-limited (matches the rest of the app); list/revision
       item field names aren't pinned in the docs, so parsing is defensive.
-- [ ] **Tarot readings (REST)** — `POST/GET/DELETE /v1/tarot`, separate from the
-      existing cIRC `/tarot` chat command. 3/min, 30/day for creation.
+- [x] **Tarot readings (REST)** — `POST/GET/DELETE /v1/tarot`, `GET /v1/tarot/:id`,
+      separate from the existing cIRC `/tarot` chat command. New `ui/cstarot.pas`
+      (feed key `T`, remappable `kaTarot`): reading list → `c` draws a new one
+      (optional question, `UIPromptLine`) → read view (card name/reversed/
+      fortune/keywords/meaning, `i` views card art via the existing
+      `CsImage.ViewImages`, `d` deletes). Rate rule `tarot` = 3/min, 30/day on
+      creation only (matches the docs; delete isn't separately limited, same as
+      other delete flows). `csmodels.TTarotReading`/`TTarotCard` assume a fixed
+      past/present/future card order since the docs don't give an explicit
+      per-card position field; unverified against a live account.
 - [ ] **Settings: 15 new fields** — e.g. `showGuildPostsInFeed`, `imageColor`,
       `colorNicknames`; `ui/cssettings.pas` already reads/writes dynamically for
       notification types but its static field list would need extending.

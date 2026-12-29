@@ -169,6 +169,28 @@ type
   end;
   TWikiRevisionArray = array of TWikiRevision;
 
+  { Tarot readings (API 1.0.0 REST surface; distinct from the cIRC /tarot
+    chat command). A reading draws three cards: past, present, future. }
+  TTarotCard = record
+    Position: string; // 'past' / 'present' / 'future'
+    CardId: string;
+    Name: string;
+    Reversed: Boolean;
+    Fortune: string;
+    Image: string;
+    Keywords: array of string;
+    Meaning: string;
+  end;
+  TTarotCardArray = array of TTarotCard;
+
+  TTarotReading = record
+    Id: string;
+    Question: string;
+    CreatedAt: string;
+    Cards: TTarotCardArray;
+  end;
+  TTarotReadingArray = array of TTarotReading;
+
 function ParseEntry(o: TJSONObject): TEntry;
 function ParseEntryArray(a: TJSONArray): TEntryArray;
 function ParseReply(o: TJSONObject): TReply;
@@ -202,6 +224,8 @@ function ParseWikiPage(o: TJSONObject): TWikiPage;
 function ParseWikiPageArray(a: TJSONArray): TWikiPageArray;
 function ParseWikiRevision(o: TJSONObject): TWikiRevision;
 function ParseWikiRevisionArray(a: TJSONArray): TWikiRevisionArray;
+function ParseTarotReading(o: TJSONObject): TTarotReading;
+function ParseTarotReadingArray(a: TJSONArray): TTarotReadingArray;
 
 { Format a millisecond epoch as local HH:MM. }
 function MsToLocalHM(ms: Int64): string;
@@ -807,6 +831,82 @@ begin
     if a.Items[i] is TJSONObject then
     begin
       Result[n] := ParseWikiRevision(TJSONObject(a.Items[i]));
+      Inc(n);
+    end;
+  SetLength(Result, n);
+end;
+
+const
+  TAROT_POSITIONS: array[0..2] of string = ('past', 'present', 'future');
+
+function ParseTarotCard(o: TJSONObject; const defaultPosition: string): TTarotCard;
+var
+  kd: TJSONData;
+  k: TJSONArray;
+  i: Integer;
+begin
+  Result.Keywords := nil; // reset: the result temp is reused across the cards array
+  Result.Position := o.Get('position', defaultPosition);
+  Result.CardId := o.Get('id', o.Get('cardId', ''));
+  Result.Name := DecodeEntities(o.Get('name', ''));
+  Result.Reversed := o.Get('reversed', False);
+  Result.Fortune := DecodeEntities(o.Get('fortune', ''));
+  Result.Image := o.Get('image', '');
+  Result.Meaning := DecodeEntities(o.Get('meaning', ''));
+  kd := o.Find('keywords');
+  if (kd <> nil) and (kd is TJSONArray) then
+  begin
+    k := TJSONArray(kd);
+    SetLength(Result.Keywords, k.Count);
+    for i := 0 to k.Count - 1 do
+      Result.Keywords[i] := k.Items[i].AsString;
+  end;
+end;
+
+function ParseTarotReading(o: TJSONObject): TTarotReading;
+var
+  cd: TJSONData;
+  c: TJSONArray;
+  i, n: Integer;
+  pos: string;
+begin
+  Result.Cards := nil; // reset: the result temp is reused across ParseTarotReadingArray
+  Result.Id := o.Get('id', o.Get('readingId', ''));
+  Result.Question := DecodeEntities(o.Get('question', ''));
+  Result.CreatedAt := o.Get('createdAt', '');
+  cd := o.Find('cards');
+  if (cd <> nil) and (cd is TJSONArray) then
+  begin
+    c := TJSONArray(cd);
+    n := 0;
+    SetLength(Result.Cards, c.Count);
+    for i := 0 to c.Count - 1 do
+      if c.Items[i] is TJSONObject then
+      begin
+        if i <= High(TAROT_POSITIONS) then
+          pos := TAROT_POSITIONS[i]
+        else
+          pos := '';
+        Result.Cards[n] := ParseTarotCard(TJSONObject(c.Items[i]), pos);
+        Inc(n);
+      end;
+    SetLength(Result.Cards, n);
+  end;
+end;
+
+function ParseTarotReadingArray(a: TJSONArray): TTarotReadingArray;
+var
+  i, n: Integer;
+begin
+  SetLength(Result, 0);
+  if a = nil then
+    Exit;
+  n := 0;
+  SetLength(Result, a.Count);
+  for i := 0 to a.Count - 1 do
+    if a.Items[i] is TJSONObject then
+    begin
+      Result[n] := ParseTarotReading(TJSONObject(a.Items[i]));
       Inc(n);
     end;
   SetLength(Result, n);

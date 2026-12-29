@@ -145,6 +145,16 @@ function FetchWikiPage(sess: TCsSession; const slug: string;
 function FetchWikiRevisions(sess: TCsSession; const slug, cursor: string;
   out revs: TWikiRevisionArray; out nextCursor, err: string): Boolean;
 
+{ Tarot readings (API 1.0.0 REST surface). question is optional (<=280 chars).
+  Rate limit for creation: 3/min, 30/day. }
+function CreateTarotReading(sess: TCsSession; const question: string;
+  out reading: TTarotReading; out err: string): Boolean;
+function FetchTarotReadings(sess: TCsSession; const cursor: string;
+  out readings: TTarotReadingArray; out nextCursor, err: string): Boolean;
+function FetchTarotReading(sess: TCsSession; const id: string;
+  out reading: TTarotReading; out err: string): Boolean;
+function DeleteTarotReading(sess: TCsSession; const id: string; out err: string): Boolean;
+
 { Thread watching: whether you watch a thread, and watch/unwatch it (you get
   thread_reply notifications while watching). The watched list is read inline by
   the view. }
@@ -1263,6 +1273,95 @@ begin
     on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
     on E: Exception do err := E.Message;
   end;
+end;
+
+function CreateTarotReading(sess: TCsSession; const question: string;
+  out reading: TTarotReading; out err: string): Boolean;
+var
+  body, env: TJSONObject;
+begin
+  Result := False;
+  err := '';
+  body := TJSONObject.Create;
+  try
+    if Trim(question) <> '' then
+      body.Add('question', Copy(Trim(question), 1, 280));
+    try
+      env := sess.Client.PostJSONObj('/v1/tarot', body);
+      try
+        reading := ParseTarotReading(CsData(env));
+        Result := reading.Id <> '';
+        if not Result then
+          err := 'Server did not return a reading';
+      finally
+        env.Free;
+      end;
+    except
+      on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+      on E: Exception do err := E.Message;
+    end;
+  finally
+    body.Free;
+  end;
+end;
+
+function FetchTarotReadings(sess: TCsSession; const cursor: string;
+  out readings: TTarotReadingArray; out nextCursor, err: string): Boolean;
+var
+  env: TJSONObject;
+  d: TJSONData;
+  path: string;
+begin
+  Result := False;
+  SetLength(readings, 0);
+  nextCursor := '';
+  err := '';
+  path := '/v1/tarot?limit=20';
+  if cursor <> '' then
+    path := path + '&cursor=' + cursor;
+  try
+    env := sess.Client.GetJSONObj(path);
+    try
+      d := env.Find('data');
+      if (d <> nil) and (d is TJSONArray) then
+        readings := ParseTarotReadingArray(TJSONArray(d));
+      nextCursor := env.Get('cursor', '');
+      Result := True;
+    finally
+      env.Free;
+    end;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
+end;
+
+function FetchTarotReading(sess: TCsSession; const id: string;
+  out reading: TTarotReading; out err: string): Boolean;
+var
+  env: TJSONObject;
+begin
+  Result := False;
+  err := '';
+  try
+    env := sess.Client.GetJSONObj('/v1/tarot/' + id);
+    try
+      reading := ParseTarotReading(CsData(env));
+      Result := reading.Id <> '';
+      if not Result then
+        err := 'Reading not found';
+    finally
+      env.Free;
+    end;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
+end;
+
+function DeleteTarotReading(sess: TCsSession; const id: string; out err: string): Boolean;
+begin
+  Result := DeleteAt(sess, '/v1/tarot/' + id, err);
 end;
 
 function FetchWatchStatus(sess: TCsSession; const postId: string;

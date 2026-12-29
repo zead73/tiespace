@@ -21,7 +21,7 @@ uses
   SysUtils, fpjson, ncurses, CsHttp, CsModels, CsUI, CsApi, CsThread, CsNotify,
   CsCompose, CsRooms, CsMail, CsProfile, Csearch, CsTopics, CsBookmarks, CsGuilds,
   CsNotes, CsWatches, CsSettings, CsJukebox, CsPlayer, CsRateLimit, CsKeyMap, CsVersion,
-  CsWiki;
+  CsWiki, CsTarot;
 
 const
   PAGE = 25;
@@ -150,7 +150,7 @@ var
 
 procedure ShowHelp;
 const
-  h: array[0..24] of string = (
+  h: array[0..26] of string = (
     '+----------------------------------------------------------------------+',
     '|                        TIESPACE - KEYBINDINGS                        |',
     '+----------------------------------+-----------------------------------+',
@@ -166,6 +166,7 @@ const
     '|   W        Watches               |   ?              This help        |',
     '|   S        Settings              |   J              Jukebox          |',
     '|   F        Feed filter           |   w              Wiki             |',
+    '|   T        Tarot readings        |                                   |',
     '+----------------------------------+-----------------------------------+',
     '| CONTEXT SHORTCUTS                                                    |',
     '|   In Guild     [Enter] Thread [c] New  [m] Members [J/L] Join/Leave  |',
@@ -175,6 +176,7 @@ const
     '|   In Chat/Mail [Type+Enter] Send [Up/PgUp] Scroll  [Esc] Back        |',
     '|   In Profile   [f] Follow [P] Poke [x] Block [m] Mute                |',
     '|   In Wiki      [v] Revisions                                         |',
+    '|   In Tarot     [c] Draw [i] Cards [d] Delete                         |',
     '+----------------------------------------------------------------------+'
   );
 var
@@ -268,13 +270,13 @@ begin
                 Seg(2 + i, line, 1, 34, cpAccent, True);
                 Seg(2 + i, line, 36, 35, cpAccent, True);
               end;
-      4..14:  begin                                       // two key columns
+      4..15:  begin                                       // two key columns
                 DrawCell(2 + i, line, 1, 34);
                 DrawCell(2 + i, line, 36, 35);
               end;
-      16:     Seg(2 + i, line, 1, 70, cpAccent, True);    // CONTEXT SHORTCUTS
-      17..23: DrawContext(2 + i, line);                    // context rows
-    end;                                                   // 0/2/15/24: borders
+      17:     Seg(2 + i, line, 1, 70, cpAccent, True);    // CONTEXT SHORTCUTS
+      18..25: DrawContext(2 + i, line);                    // context rows
+    end;                                                   // 0/2/16/26: borders
   end;
 
   // Sits just below the box, centred under it; clamped so it stays on screen.
@@ -497,6 +499,11 @@ begin
       Ord('w'):
         begin
           RunWiki(sess);
+          err := '';
+        end;
+      Ord('T'):
+        begin
+          RunTarot(sess);
           err := '';
         end;
       Ord('t'):
