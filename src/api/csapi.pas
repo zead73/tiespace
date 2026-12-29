@@ -50,9 +50,11 @@ function EditReply(sess: TCsSession; const replyId, content: string; out err: st
 function DeleteEntry(sess: TCsSession; const id: string; out err: string): Boolean;
 function DeleteReply(sess: TCsSession; const id: string; out err: string): Boolean;
 
-{ Send a cIRC message (content may begin with / for a server-side command). }
+{ Send a cIRC message (content may begin with / for a server-side command).
+  imageUrl (API 1.0.0, from UploadImage with context='circ') attaches an image;
+  content may be '' when only an image is sent. }
 function SendChatMessage(sess: TCsSession; const roomId, content: string;
-  out messageId, err: string): Boolean;
+  out messageId, err: string; const imageUrl: string = ''): Boolean;
 { Soft-delete your own cIRC message. }
 function DeleteChatMessage(sess: TCsSession; const roomId, messageId: string;
   out err: string): Boolean;
@@ -95,11 +97,13 @@ function CreateBookmarkPost(sess: TCsSession; const postId: string;
   out bookmarkId, err: string): Boolean;
 function RemoveBookmark(sess: TCsSession; const bookmarkId: string; out err: string): Boolean;
 
-{ C-Mail: start/get a conversation with a user; send; mark read. }
+{ C-Mail: start/get a conversation with a user; send; mark read. imageUrl
+  (API 1.0.0, from UploadImage with context='cmail') attaches an image;
+  content may be '' when only an image is sent. }
 function StartConversation(sess: TCsSession; const recipientUsername: string;
   out conversationId, otherUsername, err: string): Boolean;
 function SendCMail(sess: TCsSession; const conversationId, content: string;
-  out messageId, err: string): Boolean;
+  out messageId, err: string; const imageUrl: string = ''): Boolean;
 { Soft-delete your own C-Mail message (API 0.9.8); irreversible. }
 function DeleteCMail(sess: TCsSession; const conversationId, messageId: string;
   out err: string): Boolean;
@@ -155,6 +159,14 @@ function FetchTarotReading(sess: TCsSession; const id: string;
   out reading: TTarotReading; out err: string): Boolean;
 function DeleteTarotReading(sess: TCsSession; const id: string; out err: string): Boolean;
 
+{ Upload a local image file (API 1.0.0): JPEG/PNG/WebP/GIF, 2MB cap, supporters
+  only (403 otherwise). context is 'post'/'reply'/'note' (go in content as
+  markdown), 'circ'/'cmail' (an imageUrl on the message) or 'profile'
+  (profilePictureUrl on PATCH /v1/users/me). Returns the hosted URL. Rate
+  limit: 5/min, 16/day (shared with images posted via the website). }
+function UploadImage(sess: TCsSession; const filePath, context: string;
+  out url, err: string): Boolean;
+
 { Thread watching: whether you watch a thread, and watch/unwatch it (you get
   thread_reply notifications while watching). The watched list is read inline by
   the view. }
@@ -191,7 +203,27 @@ function ResendVerification(sess: TCsSession; out err: string): Boolean;
 implementation
 
 uses
-  SysUtils, fpjson, CsHttp;
+  SysUtils, fpjson, CsHttp, CsConfig;
+
+const
+  MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+function ImageContentType(const filePath: string; out contentType: string): Boolean;
+var
+  ext: string;
+begin
+  ext := LowerCase(ExtractFileExt(filePath));
+  Result := True;
+  case ext of
+    '.jpg', '.jpeg': contentType := 'image/jpeg';
+    '.png': contentType := 'image/png';
+    '.webp': contentType := 'image/webp';
+    '.gif': contentType := 'image/gif';
+  else
+    contentType := '';
+    Result := False;
+  end;
+end;
 
 function GetEntry(sess: TCsSession; const path: string;
   out e: TEntry; out err: string): Boolean;
@@ -559,7 +591,7 @@ begin
 end;
 
 function SendChatMessage(sess: TCsSession; const roomId, content: string;
-  out messageId, err: string): Boolean;
+  out messageId, err: string; const imageUrl: string): Boolean;
 var
   body, env, d: TJSONObject;
 begin
@@ -568,7 +600,10 @@ begin
   err := '';
   body := TJSONObject.Create;
   try
-    body.Add('content', content);
+    if content <> '' then
+      body.Add('content', content);
+    if imageUrl <> '' then
+      body.Add('imageUrl', imageUrl);
     try
       env := sess.Client.PostJSONObj('/v1/circ/' + roomId, body);
       try
@@ -804,7 +839,7 @@ begin
 end;
 
 function SendCMail(sess: TCsSession; const conversationId, content: string;
-  out messageId, err: string): Boolean;
+  out messageId, err: string; const imageUrl: string): Boolean;
 var
   body, env, d: TJSONObject;
 begin
@@ -813,7 +848,10 @@ begin
   err := '';
   body := TJSONObject.Create;
   try
-    body.Add('content', content);
+    if content <> '' then
+      body.Add('content', content);
+    if imageUrl <> '' then
+      body.Add('imageUrl', imageUrl);
     try
       env := sess.Client.PostJSONObj('/v1/cmail/' + conversationId, body);
       try
@@ -1362,6 +1400,51 @@ end;
 function DeleteTarotReading(sess: TCsSession; const id: string; out err: string): Boolean;
 begin
   Result := DeleteAt(sess, '/v1/tarot/' + id, err);
+end;
+
+function UploadImage(sess: TCsSession; const filePath, context: string;
+  out url, err: string): Boolean;
+var
+  raw, contentType: string;
+  env: TJSONObject;
+begin
+  Result := False;
+  url := '';
+  err := '';
+  if not FileExists(filePath) then
+  begin
+    err := 'File not found: ' + filePath;
+    Exit;
+  end;
+  if not ImageContentType(filePath, contentType) then
+  begin
+    err := 'Unsupported image type (jpg/png/webp/gif only)';
+    Exit;
+  end;
+  if not ReadRawFile(filePath, raw) then
+  begin
+    err := 'Could not read ' + filePath;
+    Exit;
+  end;
+  if Length(raw) > MAX_IMAGE_BYTES then
+  begin
+    err := 'Image too large (max 2 MB)';
+    Exit;
+  end;
+  try
+    env := sess.Client.PostBytesObj('/v1/images?context=' + context, BytesOf(raw), contentType);
+    try
+      url := CsData(env).Get('url', '');
+      Result := url <> '';
+      if not Result then
+        err := 'Server did not return an image URL';
+    finally
+      env.Free;
+    end;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
 end;
 
 function FetchWatchStatus(sess: TCsSession; const postId: string;

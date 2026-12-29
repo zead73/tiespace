@@ -21,9 +21,25 @@ surfaces. Tracked here one at a time, same as the 0.9.x items below were.
       `verify_resend` = 1/min, 5/hour. Unverified-email 403s elsewhere in the app
       (any authenticated call, not just login) still show as a raw `[CODE] message`
       error rather than offering a resend — not built.
-- [ ] **Image upload** — `POST /v1/images?context=post|reply|note|circ|cmail|profile`,
-      supporters only, raw bytes body (not JSON), 2MB cap, 5/min·16/day. Would let
-      the composer attach an image instead of being audio-only/website-only.
+- [x] **Image upload** — `POST /v1/images?context=post|reply|note|circ|cmail|profile`,
+      supporters only, raw bytes body (not JSON), 2MB cap, 5/min·16/day shared with
+      web uploads (rate rule `image`). `cshttp.TCsClient.PostBytesObj` (raw-body
+      POST; response parsing factored into `ParseEnvelope`, shared with the
+      JSON path) + `csapi.UploadImage` (reads a local file, guesses the
+      `Content-Type` from its extension, 2MB client-side check before even
+      uploading). Wired into every documented context:
+      - `post`/`reply`/`note`: `ui/cscompose.pas`'s composer and note editor
+        prompt "Attach an image?" → a local file path → `![image](url)`
+        appended to the content as markdown
+      - `circ`/`cmail`: a client-only `/image <path>` command in
+        `ui/csrooms.pas` / `ui/csmail.pas` (there's no server-side slash
+        command for this, so it's intercepted like `/help`) uploads then sends
+        with `imageUrl` set (`csapi.SendChatMessage`/`SendCMail` gained an
+        optional `imageUrl` param)
+      - `profile`: `ui/csprofileedit.pas` prompts for a picture, sends
+        `profilePictureUrl` in the `PATCH /v1/users/me` body
+      Supporters-only, like editing — the dev account isn't a supporter, so
+      none of this is verified against a live upload.
 - [x] **Feed filters** — `GET /v1/posts?feed=following|friends|interests|discussions`,
       alongside the existing `audio`/`genre` filters. `csfeed.FetchFeedPage` takes
       the mode; `F` (new remappable launcher key, `kaFeedFilter`) cycles

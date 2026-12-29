@@ -21,7 +21,7 @@ function EditOwnProfile(sess: TCsSession): Boolean;
 implementation
 
 uses
-  SysUtils, fpjson, ncurses, CsHttp, CsUI, CsModels, CsRateLimit, CsCompose;
+  SysUtils, fpjson, ncurses, CsHttp, CsUI, CsModels, CsRateLimit, CsCompose, CsApi;
 
 const
   MAX_BIO  = 640;
@@ -73,7 +73,7 @@ function EditOwnProfile(sess: TCsSession): Boolean;
 var
   me, d, body, env: TJSONObject;
   oDisplay, oBio, oUrl, oWname, oLoc: string;
-  nDisplay, nBio, nUrl, nWname, nLoc, urlSeed, msg: string;
+  nDisplay, nBio, nUrl, nWname, nLoc, urlSeed, msg, picUrl: string;
   coordAct: TCoordAction;
   lat, lon: Double;
   review: TTextLines;
@@ -140,6 +140,34 @@ var
     until False;
   end;
 
+  { Optionally upload a local image (API 1.0.0, supporters only) as the profile
+    picture. Returns the hosted URL, or '' if skipped or the upload failed. }
+  function AskProfilePicture: string;
+  var
+    path, err, lerr: string;
+  begin
+    Result := '';
+    if not UIConfirm('Set a new profile picture?') then
+      Exit;
+    if not UIPromptLine('Image file path (jpg/png/webp/gif, max 2MB):', path) then
+      Exit;
+    path := Trim(path);
+    if path = '' then
+      Exit;
+    if not Limiter.Check('image', lerr) then
+    begin
+      ShowMsg(lerr);
+      Exit;
+    end;
+    if UploadImage(sess, path, 'profile', Result, err) then
+      Limiter.Note('image')
+    else
+    begin
+      ShowMsg('Image upload failed: ' + err);
+      Result := '';
+    end;
+  end;
+
 begin
   Result := False;
 
@@ -192,6 +220,7 @@ begin
 
   DrawTitle(sess.Username);
   coordAct := AskCoords;
+  picUrl := AskProfilePicture;
 
   body := TJSONObject.Create;
   SetLength(review, 0);
@@ -214,6 +243,11 @@ begin
           body.Add('locationLongitude', TJSONNull.Create);
           AddChange('  globe pin: (removed)');
         end;
+    end;
+    if picUrl <> '' then
+    begin
+      body.Add('profilePictureUrl', picUrl);
+      AddChange('  profile picture: updated');
     end;
 
     if body.Count = 0 then

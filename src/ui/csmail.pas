@@ -509,10 +509,47 @@ var
 
   procedure DoSend;
   var
-    mid, serr, lerr: string;
+    mid, serr, lerr, path, imgUrl, uerr: string;
   begin
     if Trim(inputBuf) = '' then
       Exit;
+    // /image <path> (API 1.0.0): client-only -- uploads the file and sends it
+    // as an imageUrl message.
+    if (Length(inputBuf) > 7) and (LowerCase(Copy(inputBuf, 1, 7)) = '/image ') then
+    begin
+      path := Trim(Copy(inputBuf, 8, MaxInt));
+      if path = '' then
+      begin
+        err := 'Usage: /image <path>';
+        Exit;
+      end;
+      if not Limiter.Check('image', lerr) then
+      begin
+        err := lerr;
+        Exit;
+      end;
+      if not UploadImage(sess, path, 'cmail', imgUrl, uerr) then
+      begin
+        err := 'Image upload failed: ' + uerr;
+        Exit;
+      end;
+      Limiter.Note('image');
+      if not Limiter.Check('cmail', lerr) then
+      begin
+        err := lerr;
+        Exit;
+      end;
+      if SendCMail(sess, conversationId, '', mid, serr, imgUrl) then
+      begin
+        Limiter.Note('cmail');
+        inputBuf := '';
+        inputCur := 0;
+        top := MaxTop;
+      end
+      else
+        err := 'Send failed: ' + serr;
+      Exit;
+    end;
     if not Limiter.Check('cmail', lerr) then
     begin
       err := lerr;

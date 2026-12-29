@@ -33,6 +33,7 @@ type
     FUserAgent: string;
     function Request(const AMethod, APath: string; ABody: TJSONData;
       ANeedAuth: Boolean): TJSONObject;
+    function ParseEnvelope(status: Integer; const bodyText: string): TJSONObject;
   public
     constructor Create(const ABaseUrl: string);
     { All return the parsed envelope object (caller frees) or raise ECsApi. }
@@ -40,6 +41,9 @@ type
     function PostJSONObj(const APath: string; ABody: TJSONData): TJSONObject;
     function PatchJSONObj(const APath: string; ABody: TJSONData): TJSONObject;
     function DeleteJSONObj(const APath: string): TJSONObject;
+    { POST raw bytes (e.g. an image upload) instead of a JSON body. }
+    function PostBytesObj(const APath: string; const AData: TBytes;
+      const AContentType: string): TJSONObject;
     property Token: string read FToken write FToken;
     property BaseUrl: string read FBaseUrl;
     property UserAgent: string read FUserAgent write FUserAgent;
@@ -78,14 +82,63 @@ begin
   FUserAgent := 'tiespace-tui/0.1 (+cyberspace personal client)';
 end;
 
+{ Maps a response's status + body to the parsed envelope, or raises ECsApi for
+  a transport-level empty/unparseable body, an "error" envelope, or a non-2xx
+  status. Shared by Request and PostBytesObj. }
+function TCsClient.ParseEnvelope(status: Integer; const bodyText: string): TJSONObject;
+var
+  code, msg: string;
+  parsed, errNode: TJSONData;
+begin
+  if Trim(bodyText) = '' then
+  begin
+    if (status >= 200) and (status < 300) then
+      Exit(TJSONObject.Create)
+    else
+      raise ECsApi.CreateApi(status, 'HTTP_' + IntToStr(status),
+        'Empty response (HTTP ' + IntToStr(status) + ')');
+  end;
+
+  try
+    parsed := GetJSON(bodyText);
+  except
+    on E: Exception do
+      raise ECsApi.CreateApi(status, 'BAD_JSON',
+        'Unparseable response (HTTP ' + IntToStr(status) + '): ' +
+        Copy(bodyText, 1, 200));
+  end;
+
+  if not (parsed is TJSONObject) then
+  begin
+    parsed.Free;
+    raise ECsApi.CreateApi(status, 'BAD_JSON', 'Response was not a JSON object');
+  end;
+
+  errNode := TJSONObject(parsed).Find('error');
+  if (errNode <> nil) and (errNode is TJSONObject) then
+  begin
+    code := TJSONObject(errNode).Get('code', 'UNKNOWN');
+    msg := TJSONObject(errNode).Get('message', 'Request failed');
+    parsed.Free;
+    raise ECsApi.CreateApi(status, code, msg);
+  end;
+
+  if (status < 200) or (status >= 300) then
+  begin
+    parsed.Free;
+    raise ECsApi.CreateApi(status, 'HTTP_' + IntToStr(status),
+      'HTTP ' + IntToStr(status));
+  end;
+
+  Result := TJSONObject(parsed);
+end;
+
 function TCsClient.Request(const AMethod, APath: string; ABody: TJSONData;
   ANeedAuth: Boolean): TJSONObject;
 var
   http: TFPHTTPClient;
   respStream, reqStream: TStringStream;
-  status: Integer;
-  bodyText, url, code, msg: string;
-  parsed, errNode: TJSONData;
+  url: string;
 begin
   Result := nil;
   url := FBaseUrl + APath;
@@ -114,50 +167,47 @@ begin
         raise ECsApi.CreateApi(0, 'NETWORK', 'Network error: ' + E.Message);
     end;
 
-    status := http.ResponseStatusCode;
-    bodyText := respStream.DataString;
+    Result := ParseEnvelope(http.ResponseStatusCode, respStream.DataString);
+  finally
+    respStream.Free;
+    reqStream.Free;
+    http.Free;
+  end;
+end;
 
-    if Trim(bodyText) = '' then
-    begin
-      if (status >= 200) and (status < 300) then
-        Exit(TJSONObject.Create)
-      else
-        raise ECsApi.CreateApi(status, 'HTTP_' + IntToStr(status),
-          'Empty response (HTTP ' + IntToStr(status) + ')');
-    end;
+function TCsClient.PostBytesObj(const APath: string; const AData: TBytes;
+  const AContentType: string): TJSONObject;
+var
+  http: TFPHTTPClient;
+  respStream, reqStream: TStringStream;
+  url, raw: string;
+begin
+  Result := nil;
+  url := FBaseUrl + APath;
+  http := TFPHTTPClient.Create(nil);
+  respStream := TStringStream.Create('');
+  if Length(AData) > 0 then
+    SetString(raw, PAnsiChar(@AData[0]), Length(AData))
+  else
+    raw := '';
+  reqStream := TStringStream.Create(raw);
+  try
+    http.AddHeader('User-Agent', FUserAgent);
+    http.AddHeader('Accept', 'application/json');
+    if FToken <> '' then
+      http.AddHeader('Authorization', 'Bearer ' + FToken);
+    http.AddHeader('Content-Type', AContentType);
+    reqStream.Position := 0;
+    http.RequestBody := reqStream;
 
     try
-      parsed := GetJSON(bodyText);
+      http.HTTPMethod('POST', url, respStream, []);
     except
       on E: Exception do
-        raise ECsApi.CreateApi(status, 'BAD_JSON',
-          'Unparseable response (HTTP ' + IntToStr(status) + '): ' +
-          Copy(bodyText, 1, 200));
+        raise ECsApi.CreateApi(0, 'NETWORK', 'Network error: ' + E.Message);
     end;
 
-    if not (parsed is TJSONObject) then
-    begin
-      parsed.Free;
-      raise ECsApi.CreateApi(status, 'BAD_JSON', 'Response was not a JSON object');
-    end;
-
-    errNode := TJSONObject(parsed).Find('error');
-    if (errNode <> nil) and (errNode is TJSONObject) then
-    begin
-      code := TJSONObject(errNode).Get('code', 'UNKNOWN');
-      msg := TJSONObject(errNode).Get('message', 'Request failed');
-      parsed.Free;
-      raise ECsApi.CreateApi(status, code, msg);
-    end;
-
-    if (status < 200) or (status >= 300) then
-    begin
-      parsed.Free;
-      raise ECsApi.CreateApi(status, 'HTTP_' + IntToStr(status),
-        'HTTP ' + IntToStr(status));
-    end;
-
-    Result := TJSONObject(parsed);
+    Result := ParseEnvelope(http.ResponseStatusCode, respStream.DataString);
   finally
     respStream.Free;
     reqStream.Free;

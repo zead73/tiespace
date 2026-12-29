@@ -386,11 +386,39 @@ begin
   until False;
 end;
 
+{ Optionally upload a local image file (API 1.0.0) and return its markdown
+  (`![image](url)`), or '' if skipped or the upload failed. }
+function AttachImageMarkdown(sess: TCsSession; const context: string): string;
+var
+  path, url, err, lerr: string;
+begin
+  Result := '';
+  if not UIConfirm('Attach an image?') then
+    Exit;
+  if not UIPromptLine('Image file path (jpg/png/webp/gif, max 2MB):', path) then
+    Exit;
+  path := Trim(path);
+  if path = '' then
+    Exit;
+  if not Limiter.Check('image', lerr) then
+  begin
+    ShowMsg(lerr);
+    Exit;
+  end;
+  if UploadImage(sess, path, context, url, err) then
+  begin
+    Limiter.Note('image');
+    Result := '![image](' + url + ')';
+  end
+  else
+    ShowMsg('Image upload failed: ' + err);
+end;
+
 function SendLoop(sess: TCsSession; const header, action: string;
   isReply: Boolean; const postId, parentReplyId: string;
   const guildSlug: string = ''): Boolean;
 var
-  buffer, newId, err, msg, title, topics, cw, visSuffix, reviewBody: string;
+  buffer, newId, err, msg, title, topics, cw, visSuffix, reviewBody, img: string;
   nsfw, noReplies: Boolean;
   vis: TPostVisibility;
 begin
@@ -433,6 +461,14 @@ begin
         vis := AskPublic;
       end;
     end;
+    // Image attachment (API 1.0.0): supporters only, so a 403 here is expected
+    // on a non-supporter account.
+    if isReply then
+      img := AttachImageMarkdown(sess, 'reply')
+    else
+      img := AttachImageMarkdown(sess, 'post');
+    if img <> '' then
+      buffer := buffer + #10#10 + img;
     if not Limiter.Check(action, msg) then
     begin
       ShowMsg(msg);
@@ -495,7 +531,7 @@ end;
 
 function ComposeNote(sess: TCsSession): Boolean;
 var
-  buffer, topics, newId, err, msg: string;
+  buffer, topics, newId, err, msg, img: string;
 begin
   Result := False;
   buffer := '';
@@ -515,6 +551,9 @@ begin
     end;
     if not UIPromptLine('Topics (optional, comma-separated):', topics) then
       topics := '';
+    img := AttachImageMarkdown(sess, 'note');
+    if img <> '' then
+      buffer := buffer + #10#10 + img;
     if not Limiter.Check('note', msg) then
     begin
       ShowMsg(msg);

@@ -29,8 +29,11 @@ markers, and select mode (`Tab`) for acting on a message.*
 
 ## Status
 
-A working, human-driven client, current with the **Cyberspace API v0.9.8**
-and confirmed against a live account.
+A working, human-driven client, current with the **Cyberspace API v1.0.0**.
+The v0.9.8 baseline is confirmed against a live account; the v1.0.0 surfaces
+(2FA, image upload, feed filters, block/mute, wiki, REST tarot, new settings)
+are implemented to the documented spec but not all exercised live — see
+[TODO.md](TODO.md) for which parts.
 
 **Auth** — in-TUI login (`Q` logs out to it; OPTIONAL reads the password from `~/.cs-pw`,
 remembers the email), session restore, token refresh, `0600` credential file. An
@@ -77,7 +80,10 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
   published), and a **visibility** choice: public (visible without login),
   private, or your account default), `Ctrl+G` review + confirm (the review shows
   the chosen visibility and any content-warning banner), rate-limited; all text
-  inputs accept terminal paste (bracketed paste). The thread header marks an entry
+  inputs accept terminal paste (bracketed paste). Before review, "Attach an
+  image?" (API 1.0.0, supporters only) optionally uploads a local
+  jpg/png/webp/gif (max 2MB) and appends it to the body as markdown — entries,
+  replies, guild threads and notes all offer it. The thread header marks an entry
   `· public`/`· private`, `· replies off` when replies are disabled, so you can see
   it before sharing; the thread view blocks a reply on a replies-disabled entry
   rather than letting the server reject it
@@ -92,8 +98,10 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
   the **map coordinates** that place you on the Cyberspace globe (also reachable
   from **Settings → Edit profile**). Fields pre-fill
   with their current value (Esc leaves one unchanged, clearing it removes it);
-  coordinates are entered fresh since the API doesn't return them. Changes are
-  reviewed before a single `PATCH /v1/users/me` (rate-limited 2/min, 15/day)
+  coordinates are entered fresh since the API doesn't return them; a profile
+  picture (API 1.0.0, supporters only) can also be set from a local file.
+  Changes are reviewed before a single `PATCH /v1/users/me` (rate-limited
+  2/min, 15/day)
 - search (`/`): users, entries and replies — opens a hit's thread or profile
 - topics (`t`): browse topics, read the entries filed under one
 - bookmarks: `b` bookmark an entry, `B` open the list (rows resolve to the
@@ -146,10 +154,13 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
   send + IRC slash-commands (`/help` shows the command reference), scrollback,
   live online-users panel (idle users shown asleep, `💤`) + presence heartbeat
   that reports your own activity; `/art` ASCII-art posts are base64-decoded and
-  rendered verbatim; in select mode (`Tab`), `d` deletes your own message, `i`
-  views a message's image, and `f` reports a message
-- C-Mail (`M`): conversation list, start new by username, live DM stream, send, delete your own message (`Tab` select, `d`),
-  mark-read, and typing indicators (both directions)
+  rendered verbatim; `/image <path>` (API 1.0.0, supporters only, client-only —
+  there's no server slash command for it) uploads a local image and sends it;
+  in select mode (`Tab`), `d` deletes your own message, `i` views a message's
+  image, and `f` reports a message
+- C-Mail (`M`): conversation list, start new by username, live DM stream, send
+  (including `/image <path>`, same as cIRC), delete your own message (`Tab`
+  select, `d`), mark-read, and typing indicators (both directions)
 
 **M4 polish is complete** — notes, settings, watches, richer markdown,
 slash-command help, NSFW handling, theming, and remappable feed keybindings; see

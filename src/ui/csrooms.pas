@@ -505,7 +505,7 @@ var
     sends "/help". Scrollable; any non-scroll key closes. }
   procedure ShowCommandHelp;
   const
-    CMDS: array[0..20] of string = (
+    CMDS: array[0..21] of string = (
       '  /me <action>              a third-person action',
       '  /poke /hug /hi5 /slap [@user]   emote at someone (or solo)',
       '  /dice <notation>          roll dice: 4d6kh3, 2d6+3, adv, d%',
@@ -519,6 +519,7 @@ var
       '  /song <yt> | artist | title    jukebox track (supporter only)',
       '  /art <ascii art>          ASCII art, 80x25 max',
       '  /mute /unmute <user>      manage mutes; /muted, /unmuteall',
+      '  /image <path>             upload & send an image (client-only, supporter)',
       '',
       '  styles: /blink /l33t /comic /cursive /times /rainbow /flip',
       '          /quiet /slow /glitch /spoiler /wave <message>',
@@ -566,7 +567,7 @@ var
 
   procedure DoSend;
   var
-    mid, serr, lerr, cmd: string;
+    mid, serr, lerr, cmd, path, imgUrl, uerr: string;
   begin
     if Trim(inputBuf) = '' then
       Exit;
@@ -576,6 +577,44 @@ var
       ShowCommandHelp;
       inputBuf := '';
       inputCur := 0;
+      Exit;
+    end;
+    // /image <path> (API 1.0.0): client-only, like /help -- uploads the file
+    // and sends it as an imageUrl message, since the server has no equivalent
+    // slash command to pass through.
+    if (Length(inputBuf) > 7) and (LowerCase(Copy(inputBuf, 1, 7)) = '/image ') then
+    begin
+      path := Trim(Copy(inputBuf, 8, MaxInt));
+      if path = '' then
+      begin
+        err := 'Usage: /image <path>';
+        Exit;
+      end;
+      if not Limiter.Check('image', lerr) then
+      begin
+        err := lerr;
+        Exit;
+      end;
+      if not UploadImage(sess, path, 'circ', imgUrl, uerr) then
+      begin
+        err := 'Image upload failed: ' + uerr;
+        Exit;
+      end;
+      Limiter.Note('image');
+      if not Limiter.Check('chat', lerr) then
+      begin
+        err := lerr;
+        Exit;
+      end;
+      if SendChatMessage(sess, roomId, '', mid, serr, imgUrl) then
+      begin
+        Limiter.Note('chat');
+        inputBuf := '';
+        inputCur := 0;
+        top := MaxTop;
+      end
+      else
+        err := 'Send failed: ' + serr;
       Exit;
     end;
     if not Limiter.Check('chat', lerr) then
