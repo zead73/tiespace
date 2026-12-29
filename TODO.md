@@ -38,8 +38,14 @@ surfaces. Tracked here one at a time, same as the 0.9.x items below were.
       list-item shape isn't pinned in the docs, so the match is defensive
       (top-level `username`, or nested under `user`/`blockedUser`/`mutedUser`);
       unverified against a live account.
-- [ ] **Wiki (read-only)** — `GET /v1/wiki`, `/v1/wiki/:slug`,
-      `/v1/wiki/:slug/revisions`. 30/min.
+- [x] **Wiki (read-only)** — `GET /v1/wiki`, `/v1/wiki/:slug`,
+      `/v1/wiki/:slug/revisions`. New `ui/cswiki.pas` (feed key `w`, remappable
+      `kaWiki`): page list → markdown-rendered page (via `CsMarkdown`/`DrawRuns`,
+      same renderer as the thread view) → `v` revision history → a past revision.
+      `csmodels.TWikiPage`/`TWikiRevision` + parsers, `csapi.FetchWikiList`/
+      `FetchWikiPage`/`FetchWikiRevisions`. Read-only endpoints aren't
+      client-side rate-limited (matches the rest of the app); list/revision
+      item field names aren't pinned in the docs, so parsing is defensive.
 - [ ] **Tarot readings (REST)** — `POST/GET/DELETE /v1/tarot`, separate from the
       existing cIRC `/tarot` chat command. 3/min, 30/day for creation.
 - [ ] **Settings: 15 new fields** — e.g. `showGuildPostsInFeed`, `imageColor`,

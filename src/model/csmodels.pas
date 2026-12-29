@@ -152,6 +152,23 @@ type
   end;
   TNoteArray = array of TNote;
 
+  { Site wiki (API 1.0.0, read-only). }
+  TWikiPage = record
+    Slug: string;
+    Title: string;
+    Content: string;   // markdown; '' for a list row that doesn't carry it
+    UpdatedAt: string;
+  end;
+  TWikiPageArray = array of TWikiPage;
+
+  TWikiRevision = record
+    RevisionNumber: Integer;
+    AuthorUsername: string;
+    Content: string;
+    CreatedAt: string;
+  end;
+  TWikiRevisionArray = array of TWikiRevision;
+
 function ParseEntry(o: TJSONObject): TEntry;
 function ParseEntryArray(a: TJSONArray): TEntryArray;
 function ParseReply(o: TJSONObject): TReply;
@@ -181,6 +198,10 @@ function ParseGuildMember(o: TJSONObject): TGuildMember;
 function ParseGuildMemberArray(a: TJSONArray): TGuildMemberArray;
 function ParseNote(o: TJSONObject): TNote;
 function ParseNoteArray(a: TJSONArray): TNoteArray;
+function ParseWikiPage(o: TJSONObject): TWikiPage;
+function ParseWikiPageArray(a: TJSONArray): TWikiPageArray;
+function ParseWikiRevision(o: TJSONObject): TWikiRevision;
+function ParseWikiRevisionArray(a: TJSONArray): TWikiRevisionArray;
 
 { Format a millisecond epoch as local HH:MM. }
 function MsToLocalHM(ms: Int64): string;
@@ -734,6 +755,58 @@ begin
     if a.Items[i] is TJSONObject then
     begin
       Result[n] := ParseNote(TJSONObject(a.Items[i]));
+      Inc(n);
+    end;
+  SetLength(Result, n);
+end;
+
+function ParseWikiPage(o: TJSONObject): TWikiPage;
+begin
+  Result.Slug := o.Get('slug', '');
+  Result.Title := DecodeEntities(o.Get('title', Result.Slug));
+  Result.Content := DecodeEntities(o.Get('content', ''));
+  Result.UpdatedAt := o.Get('updatedAt', o.Get('createdAt', ''));
+end;
+
+function ParseWikiPageArray(a: TJSONArray): TWikiPageArray;
+var
+  i, n: Integer;
+begin
+  SetLength(Result, 0);
+  if a = nil then
+    Exit;
+  n := 0;
+  SetLength(Result, a.Count);
+  for i := 0 to a.Count - 1 do
+    if a.Items[i] is TJSONObject then
+    begin
+      Result[n] := ParseWikiPage(TJSONObject(a.Items[i]));
+      Inc(n);
+    end;
+  SetLength(Result, n);
+end;
+
+function ParseWikiRevision(o: TJSONObject): TWikiRevision;
+begin
+  Result.RevisionNumber := o.Get('revisionNumber', o.Get('revision', 0));
+  Result.AuthorUsername := o.Get('authorUsername', o.Get('username', ''));
+  Result.Content := DecodeEntities(o.Get('content', ''));
+  Result.CreatedAt := o.Get('createdAt', o.Get('updatedAt', ''));
+end;
+
+function ParseWikiRevisionArray(a: TJSONArray): TWikiRevisionArray;
+var
+  i, n: Integer;
+begin
+  SetLength(Result, 0);
+  if a = nil then
+    Exit;
+  n := 0;
+  SetLength(Result, a.Count);
+  for i := 0 to a.Count - 1 do
+    if a.Items[i] is TJSONObject then
+    begin
+      Result[n] := ParseWikiRevision(TJSONObject(a.Items[i]));
       Inc(n);
     end;
   SetLength(Result, n);

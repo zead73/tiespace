@@ -136,6 +136,15 @@ function UpdateNote(sess: TCsSession; const noteId, content, topics: string;
   out err: string): Boolean;
 function DeleteNote(sess: TCsSession; const id: string; out err: string): Boolean;
 
+{ Site wiki (API 1.0.0), read-only: page list, one page by slug, and its
+  revision history (paginated, newest first). }
+function FetchWikiList(sess: TCsSession; const cursor: string;
+  out pages: TWikiPageArray; out nextCursor, err: string): Boolean;
+function FetchWikiPage(sess: TCsSession; const slug: string;
+  out p: TWikiPage; out err: string): Boolean;
+function FetchWikiRevisions(sess: TCsSession; const slug, cursor: string;
+  out revs: TWikiRevisionArray; out nextCursor, err: string): Boolean;
+
 { Thread watching: whether you watch a thread, and watch/unwatch it (you get
   thread_reply notifications while watching). The watched list is read inline by
   the view. }
@@ -1169,6 +1178,91 @@ end;
 function DeleteNote(sess: TCsSession; const id: string; out err: string): Boolean;
 begin
   Result := DeleteAt(sess, '/v1/notes/' + id, err);
+end;
+
+function FetchWikiList(sess: TCsSession; const cursor: string;
+  out pages: TWikiPageArray; out nextCursor, err: string): Boolean;
+var
+  env: TJSONObject;
+  d: TJSONData;
+  path: string;
+begin
+  Result := False;
+  SetLength(pages, 0);
+  nextCursor := '';
+  err := '';
+  path := '/v1/wiki';
+  if cursor <> '' then
+    path := path + '?cursor=' + cursor;
+  try
+    env := sess.Client.GetJSONObj(path);
+    try
+      d := env.Find('data');
+      if (d <> nil) and (d is TJSONArray) then
+        pages := ParseWikiPageArray(TJSONArray(d));
+      nextCursor := env.Get('cursor', '');
+      Result := True;
+    finally
+      env.Free;
+    end;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
+end;
+
+function FetchWikiPage(sess: TCsSession; const slug: string;
+  out p: TWikiPage; out err: string): Boolean;
+var
+  env: TJSONObject;
+begin
+  Result := False;
+  err := '';
+  try
+    env := sess.Client.GetJSONObj('/v1/wiki/' + slug);
+    try
+      p := ParseWikiPage(CsData(env));
+      Result := p.Slug <> '';
+      if not Result then
+        err := 'Page not found';
+    finally
+      env.Free;
+    end;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
+end;
+
+function FetchWikiRevisions(sess: TCsSession; const slug, cursor: string;
+  out revs: TWikiRevisionArray; out nextCursor, err: string): Boolean;
+var
+  env: TJSONObject;
+  d: TJSONData;
+  path: string;
+begin
+  Result := False;
+  SetLength(revs, 0);
+  nextCursor := '';
+  err := '';
+  path := '/v1/wiki/' + slug + '/revisions?limit=20';
+  if cursor <> '' then
+    path := path + '&cursor=' + cursor;
+  try
+    env := sess.Client.GetJSONObj(path);
+    try
+      d := env.Find('data');
+      if (d <> nil) and (d is TJSONArray) then
+        revs := ParseWikiRevisionArray(TJSONArray(d));
+      nextCursor := env.Get('cursor', '');
+      Result := True;
+    finally
+      env.Free;
+    end;
+  except
+    on E: ECsApi do err := '[' + E.Code + '] ' + E.Message;
+    on E: Exception do err := E.Message;
+  end;
 end;
 
 function FetchWatchStatus(sess: TCsSession; const postId: string;

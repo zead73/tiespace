@@ -64,6 +64,9 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
 - jukebox (`J`): entries with audio, newest first; `f` narrows to a genre, `o`
   plays or stops the selected track, Enter opens its thread. NSFW and
   content-warning entries stay masked until revealed in the thread
+- wiki (`w`, API 1.0.0): the site wiki, read-only here (editing is on the
+  website); a page list, Enter opens a page rendered as markdown, `v` shows its
+  revision history (author + age; Enter reads a past revision)
 - compose: multi-line UTF-8 editor (new entries can add an optional title and up
   to 3 topics, and — for feed entries, not guild threads — an optional
   **content warning**, an NSFW flag, a **disable-replies** choice (fixed once

@@ -20,7 +20,8 @@ implementation
 uses
   SysUtils, fpjson, ncurses, CsHttp, CsModels, CsUI, CsApi, CsThread, CsNotify,
   CsCompose, CsRooms, CsMail, CsProfile, Csearch, CsTopics, CsBookmarks, CsGuilds,
-  CsNotes, CsWatches, CsSettings, CsJukebox, CsPlayer, CsRateLimit, CsKeyMap, CsVersion;
+  CsNotes, CsWatches, CsSettings, CsJukebox, CsPlayer, CsRateLimit, CsKeyMap, CsVersion,
+  CsWiki;
 
 const
   PAGE = 25;
@@ -149,7 +150,7 @@ var
 
 procedure ShowHelp;
 const
-  h: array[0..23] of string = (
+  h: array[0..24] of string = (
     '+----------------------------------------------------------------------+',
     '|                        TIESPACE - KEYBINDINGS                        |',
     '+----------------------------------+-----------------------------------+',
@@ -164,7 +165,7 @@ const
     '|   r        Reload screen         |   q / Q          Quit / Log out   |',
     '|   W        Watches               |   ?              This help        |',
     '|   S        Settings              |   J              Jukebox          |',
-    '|   F        Feed filter           |                                   |',
+    '|   F        Feed filter           |   w              Wiki             |',
     '+----------------------------------+-----------------------------------+',
     '| CONTEXT SHORTCUTS                                                    |',
     '|   In Guild     [Enter] Thread [c] New  [m] Members [J/L] Join/Leave  |',
@@ -173,6 +174,7 @@ const
     '|   In Thread    [c] Reply [i] Images [d] Delete [w] Watch [q] Back    |',
     '|   In Chat/Mail [Type+Enter] Send [Up/PgUp] Scroll  [Esc] Back        |',
     '|   In Profile   [f] Follow [P] Poke [x] Block [m] Mute                |',
+    '|   In Wiki      [v] Revisions                                         |',
     '+----------------------------------------------------------------------+'
   );
 var
@@ -271,8 +273,8 @@ begin
                 DrawCell(2 + i, line, 36, 35);
               end;
       16:     Seg(2 + i, line, 1, 70, cpAccent, True);    // CONTEXT SHORTCUTS
-      17..22: DrawContext(2 + i, line);                    // context rows
-    end;                                                   // 0/2/15/23: borders
+      17..23: DrawContext(2 + i, line);                    // context rows
+    end;                                                   // 0/2/15/24: borders
   end;
 
   // Sits just below the box, centred under it; clamped so it stays on screen.
@@ -491,6 +493,11 @@ begin
           feedMode := (feedMode + 1) mod Length(FEED_MODES);
           err := '';
           LoadFirst;
+        end;
+      Ord('w'):
+        begin
+          RunWiki(sess);
+          err := '';
         end;
       Ord('t'):
         begin

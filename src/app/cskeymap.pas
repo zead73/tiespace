@@ -16,7 +16,7 @@ type
   TKeyAction = (kaGuilds, kaTopics, kaBookmark, kaBookmarksList, kaNotes,
     kaWatches, kaSettings, kaNotifs, kaCirc, kaMail, kaProfile, kaSearch,
     kaCompose, kaDelete, kaReload, kaStopAudio,
-    kaJukebox, kaFeedFilter);
+    kaJukebox, kaFeedFilter, kaWiki);
 
 function ActionCount: Integer;
 function ActionLabel(a: TKeyAction): string;
@@ -40,16 +40,16 @@ uses
 
 const
   DEFAULTS: array[TKeyAction] of Char =
-    ('g', 't', 'b', 'B', 'N', 'W', 'S', 'n', 'C', 'M', 'p', '/', 'c', 'd', 'r', 'o', 'J', 'F');
+    ('g', 't', 'b', 'B', 'N', 'W', 'S', 'n', 'C', 'M', 'p', '/', 'c', 'd', 'r', 'o', 'J', 'F', 'w');
   LABELS: array[TKeyAction] of string =
     ('Guilds', 'Topics', 'Bookmark entry', 'Bookmarks list', 'Notes',
      'Watched threads', 'Settings', 'Notifications', 'cIRC chat', 'C-Mail',
      'Author profile', 'Search', 'New entry', 'Delete own entry', 'Reload feed',
-     'Play / stop audio', 'Jukebox', 'Feed filter');
+     'Play / stop audio', 'Jukebox', 'Feed filter', 'Wiki');
   IDS: array[TKeyAction] of string =
     ('guilds', 'topics', 'bookmark', 'bookmarks_list', 'notes', 'watches',
      'settings', 'notifs', 'circ', 'mail', 'profile', 'search', 'compose',
-     'delete', 'reload', 'stop_audio', 'jukebox', 'feed_filter');
+     'delete', 'reload', 'stop_audio', 'jukebox', 'feed_filter', 'wiki');
   KEYS_FILE = 'keys';
 
 var
