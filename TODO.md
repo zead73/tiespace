@@ -56,9 +56,20 @@ surfaces. Tracked here one at a time, same as the 0.9.x items below were.
       other delete flows). `csmodels.TTarotReading`/`TTarotCard` assume a fixed
       past/present/future card order since the docs don't give an explicit
       per-card position field; unverified against a live account.
-- [ ] **Settings: 15 new fields** — e.g. `showGuildPostsInFeed`, `imageColor`,
-      `colorNicknames`; `ui/cssettings.pas` already reads/writes dynamically for
-      notification types but its static field list would need extending.
+- [x] **Settings: new fields** — `PATCH /v1/settings` grew to 33 documented
+      fields total in API 1.0.0. `ui/cssettings.pas`'s `BOOLS` array (the only
+      part of the screen that needed a code change) picked up the 12 that are
+      plain booleans: `showGuildPostsInFeed`, `imageColor`, `colorNicknames`,
+      `hideImagesInChat`, `showChatJoinLeave`, `showChatIcons`,
+      `showProfilePictures`, `showTabShortcuts`, `reduceMotion`,
+      `disableWorldEffects`, `notificationSound`, `bootLoaderMode`. Left out —
+      not simple toggles, same reasoning as the pre-existing `iconTheme`
+      exclusion: `imagePixelSize` (enum), `timeDisplayFormat` (enum),
+      `keyboardBindings`/`keyboardPreset`/`keyboardLayout`, `mutedUsersByRoom`,
+      `followedTopics`/`mutedTopics` (arrays), `defaultLandingTab` (enum),
+      `notificationVolume` (number), `menuOrder`/`menuVisibleDesktop`/
+      `menuVisibleMobile` (arrays). `bootLoaderMode`'s actual effect isn't
+      documented beyond the field name, so its caption is deliberately literal.
 
 ## API-backed (endpoints exist; the client just doesn't use them yet)
 

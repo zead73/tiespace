@@ -112,7 +112,15 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
   a colour **Theme** (`Space` cycles default / green / amber / magenta / mono;
   applied live) and **Keybindings**, an editor that remaps the feed's launcher
   keys — `Enter` on an action, then press the new key (swaps on collision,
-  navigation keys are reserved). Both are saved to `~/.config/tiespace/`
+  navigation keys are reserved). Both are saved to `~/.config/tiespace/`.
+  API 1.0.0 added 12 more server-side boolean toggles here: show guild threads
+  in the main feed, render images in colour, colour cIRC usernames, hide chat
+  images, show chat join/leave messages, show chat user icons, show profile
+  pictures, show Tab-key shortcut hints, reduce motion, disable world visual
+  effects, play a notification sound, and boot-loader mode. (A few more 1.0.0
+  settings — `imagePixelSize`, `timeDisplayFormat`, keyboard presets, topic
+  mute/follow lists, menu layout — aren't simple on/off switches, so they're
+  left for a future theming/keybindings pass, same as `iconTheme` already was.)
 - NSFW filtering: with **Filter NSFW** on (Settings), NSFW posts read as
   `[NSFW hidden]` in every list, and an NSFW thread's title/body/images stay
   hidden until you reveal them (`x`, per thread)

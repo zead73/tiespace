@@ -35,14 +35,27 @@ type
   TBoolDef = record Key, Caption: string; end;
 
 const
-  BOOLS: array[0..6] of TBoolDef = (
-    (Key: 'filterNSFW';         Caption: 'Filter NSFW posts'),
-    (Key: 'autoWatchOnReply';   Caption: 'Auto-watch threads I reply to'),
-    (Key: 'defaultPublicPost';  Caption: 'New posts default to public'),
-    (Key: 'showFollowerCount';  Caption: 'Show my follower count'),
-    (Key: 'hideImagesInFeed';   Caption: 'Hide images in the feed'),
-    (Key: 'hideAudioInFeed';    Caption: 'Hide audio in the feed'),
-    (Key: 'useLegacyMenuOrder'; Caption: 'Use legacy menu order')
+  BOOLS: array[0..18] of TBoolDef = (
+    (Key: 'filterNSFW';          Caption: 'Filter NSFW posts'),
+    (Key: 'autoWatchOnReply';    Caption: 'Auto-watch threads I reply to'),
+    (Key: 'defaultPublicPost';   Caption: 'New posts default to public'),
+    (Key: 'showFollowerCount';   Caption: 'Show my follower count'),
+    (Key: 'hideImagesInFeed';    Caption: 'Hide images in the feed'),
+    (Key: 'hideAudioInFeed';     Caption: 'Hide audio in the feed'),
+    (Key: 'useLegacyMenuOrder';  Caption: 'Use legacy menu order'),
+    // API 1.0.0
+    (Key: 'showGuildPostsInFeed'; Caption: 'Show guild threads in main feed'),
+    (Key: 'imageColor';          Caption: 'Render images in colour'),
+    (Key: 'colorNicknames';      Caption: 'Colour usernames in cIRC'),
+    (Key: 'hideImagesInChat';    Caption: 'Hide images in chat'),
+    (Key: 'showChatJoinLeave';   Caption: 'Show chat join/leave messages'),
+    (Key: 'showChatIcons';       Caption: 'Show user icons in chat'),
+    (Key: 'showProfilePictures'; Caption: 'Show profile pictures'),
+    (Key: 'showTabShortcuts';    Caption: 'Show Tab-key shortcut hints'),
+    (Key: 'reduceMotion';        Caption: 'Reduce motion effects'),
+    (Key: 'disableWorldEffects'; Caption: 'Disable world visual effects'),
+    (Key: 'notificationSound';   Caption: 'Play notification sound'),
+    (Key: 'bootLoaderMode';      Caption: 'Boot-loader mode')
   );
 
 function NotifLabel(const k: string): string;
