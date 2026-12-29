@@ -24,8 +24,11 @@ uses
 
 const
   PAGE = 25;
+  { Curated feeds (API 1.0.0), cycled with F. '' is the default algorithmic feed. }
+  FEED_MODES: array[0..4] of string = ('', 'following', 'friends', 'interests', 'discussions');
+  FEED_MODE_LABELS: array[0..4] of string = ('All', 'Following', 'Friends', 'Interests', 'Discussions');
 
-function FetchFeedPage(sess: TCsSession; const cursor: string;
+function FetchFeedPage(sess: TCsSession; const cursor, feedMode: string;
   out nextCursor, err: string): TEntryArray;
 var
   env: TJSONObject;
@@ -38,6 +41,8 @@ begin
   path := '/v1/posts?limit=' + IntToStr(PAGE);
   if cursor <> '' then
     path := path + '&cursor=' + cursor;
+  if feedMode <> '' then
+    path := path + '&feed=' + feedMode;
   try
     env := sess.Client.GetJSONObj(path);
     try
@@ -63,6 +68,7 @@ var
   sel, top, visible, key: LongInt;
   unread, unreadMail: Integer;
   unreadExact: Boolean;
+  feedMode: Integer; // index into FEED_MODES / FEED_MODE_LABELS
 
   procedure RefreshUnread;
   var
@@ -79,7 +85,7 @@ var
 
   procedure LoadFirst;
   begin
-    entries := FetchFeedPage(sess, '', nextCursor, err);
+    entries := FetchFeedPage(sess, '', FEED_MODES[feedMode], nextCursor, err);
     cursor := nextCursor;
     sel := 0;
     top := 0;
@@ -93,7 +99,7 @@ var
   begin
     if cursor = '' then
       Exit;
-    page := FetchFeedPage(sess, cursor, nextCursor, err);
+    page := FetchFeedPage(sess, cursor, FEED_MODES[feedMode], nextCursor, err);
     oldLen := Length(entries);
     SetLength(entries, oldLen + Length(page));
     for k := 0 to High(page) do
@@ -143,7 +149,7 @@ var
 
 procedure ShowHelp;
 const
-  h: array[0..21] of string = (
+  h: array[0..22] of string = (
     '+----------------------------------------------------------------------+',
     '|                        TIESPACE - KEYBINDINGS                        |',
     '+----------------------------------+-----------------------------------+',
@@ -158,6 +164,7 @@ const
     '|   r        Reload screen         |   q / Q          Quit / Log out   |',
     '|   W        Watches               |   ?              This help        |',
     '|   S        Settings              |   J              Jukebox          |',
+    '|   F        Feed filter           |                                   |',
     '+----------------------------------+-----------------------------------+',
     '| CONTEXT SHORTCUTS                                                    |',
     '|   In Guild     [Enter] Thread [c] New  [m] Members [J/L] Join/Leave  |',
@@ -258,13 +265,13 @@ begin
                 Seg(2 + i, line, 1, 34, cpAccent, True);
                 Seg(2 + i, line, 36, 35, cpAccent, True);
               end;
-      4..13:  begin                                       // two key columns
+      4..14:  begin                                       // two key columns
                 DrawCell(2 + i, line, 1, 34);
                 DrawCell(2 + i, line, 36, 35);
               end;
-      15:     Seg(2 + i, line, 1, 70, cpAccent, True);    // CONTEXT SHORTCUTS
-      16..20: DrawContext(2 + i, line);                    // context rows
-    end;                                                   // 0/2/14/21: borders
+      16:     Seg(2 + i, line, 1, 70, cpAccent, True);    // CONTEXT SHORTCUTS
+      17..21: DrawContext(2 + i, line);                    // context rows
+    end;                                                   // 0/2/15/22: borders
   end;
 
   // Sits just below the box, centred under it; clamped so it stays on screen.
@@ -297,7 +304,10 @@ end;
       top := 0;
 
     UIErase;
-    hdr := ' tiespace   ·   feed   ·   @' + sess.Username;
+    hdr := ' tiespace   ·   feed';
+    if feedMode <> 0 then
+      hdr := hdr + ' (' + FEED_MODE_LABELS[feedMode] + ')';
+    hdr := hdr + '   ·   @' + sess.Username;
     if unread > 0 then
     begin
       if unreadExact then
@@ -342,6 +352,7 @@ end;
 begin
   Result := False;
   err := '';
+  feedMode := 0;
   RefreshPrefs(sess); // load filterNSFW for read-side NSFW masking
   LoadFirst;
   repeat
@@ -473,6 +484,12 @@ begin
         begin
           RunJukebox(sess);
           err := '';
+        end;
+      Ord('F'):
+        begin
+          feedMode := (feedMode + 1) mod Length(FEED_MODES);
+          err := '';
+          LoadFirst;
         end;
       Ord('t'):
         begin

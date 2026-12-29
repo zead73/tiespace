@@ -24,8 +24,11 @@ surfaces. Tracked here one at a time, same as the 0.9.x items below were.
 - [ ] **Image upload** — `POST /v1/images?context=post|reply|note|circ|cmail|profile`,
       supporters only, raw bytes body (not JSON), 2MB cap, 5/min·16/day. Would let
       the composer attach an image instead of being audio-only/website-only.
-- [ ] **Feed filters** — `GET /v1/posts?feed=following|friends|interests|discussions`,
-      alongside the existing `audio`/`genre` filters.
+- [x] **Feed filters** — `GET /v1/posts?feed=following|friends|interests|discussions`,
+      alongside the existing `audio`/`genre` filters. `csfeed.FetchFeedPage` takes
+      the mode; `F` (new remappable launcher key, `kaFeedFilter`) cycles
+      All → Following → Friends → Interests → Discussions, reloading the feed and
+      showing the active mode in the header. Help screen gained a row for it.
 - [ ] **Block / mute** — `POST|DELETE /v1/users/:username/block`, `.../mute`,
       `GET /v1/users/me/blocks|mutes`. 10/min, 100/day shared.
 - [ ] **Wiki (read-only)** — `GET /v1/wiki`, `/v1/wiki/:slug`,

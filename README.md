@@ -38,7 +38,9 @@ account with two-factor enabled is prompted for its 6-digit TOTP code on login
 (API 1.0.0); an unverified email surfaces a `Ctrl+R` resend-verification hint.
 
 **Read / write (social)** — press `?` in the feed for the full keybinding list
-- feed (paginated `GET /v1/posts`); `c` new entry, `d` delete your own
+- feed (paginated `GET /v1/posts`); `c` new entry, `d` delete your own; `F`
+  cycles the curated feed (API 1.0.0): All → Following → Friends → Interests →
+  Discussions, shown in the header
 - thread view: **selectable** entry + replies with **rendered markdown** in
   bodies (bold, italic, `code`, headings, `-`/`1.` lists, `>` quotes, links,
   `---` rules); `Space`/`PgDn` scroll a long post (`j`/`k` move between the entry
